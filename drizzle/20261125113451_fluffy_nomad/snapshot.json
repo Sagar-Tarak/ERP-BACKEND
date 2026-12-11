@@ -1,0 +1,435 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d88bba4e-dee1-432f-a68a-c946ee81f112",
+  "prevIds": [
+    "5b674d32-fb3b-4ab2-8a7d-2d620211846f"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "exchange_rates"
+      ],
+      "writes": [
+        "s|fk|public.exchange_rates.exchange_rates_from_currency_currencies_code_fkey",
+        "n|fk|public.exchange_rates.exchange_rates_from_currency_currencies_code_fkey",
+        "e|fk|public.exchange_rates.exchange_rates_from_currency_currencies_code_fkey",
+        "n|con|public.exchange_rates.exchange_rates_from_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.exchange_rates",
+        "n|sch|public",
+        "e|col|public.exchange_rates.from_currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "exchange_rates"
+      ],
+      "writes": [
+        "s|fk|public.exchange_rates.exchange_rates_to_currency_currencies_code_fkey",
+        "n|fk|public.exchange_rates.exchange_rates_to_currency_currencies_code_fkey",
+        "e|fk|public.exchange_rates.exchange_rates_to_currency_currencies_code_fkey",
+        "n|con|public.exchange_rates.exchange_rates_to_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.exchange_rates",
+        "n|sch|public",
+        "e|col|public.exchange_rates.to_currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "supplier_items"
+      ],
+      "writes": [
+        "s|fk|public.supplier_items.supplier_items_currency_currencies_code_fkey",
+        "n|fk|public.supplier_items.supplier_items_currency_currencies_code_fkey",
+        "e|fk|public.supplier_items.supplier_items_currency_currencies_code_fkey",
+        "n|con|public.supplier_items.supplier_items_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.supplier_items",
+        "n|sch|public",
+        "e|col|public.supplier_items.currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "suppliers"
+      ],
+      "writes": [
+        "s|fk|public.suppliers.suppliers_currency_currencies_code_fkey",
+        "n|fk|public.suppliers.suppliers_currency_currencies_code_fkey",
+        "e|fk|public.suppliers.suppliers_currency_currencies_code_fkey",
+        "n|con|public.suppliers.suppliers_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.suppliers",
+        "n|sch|public",
+        "e|col|public.suppliers.currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payments"
+      ],
+      "writes": [
+        "s|fk|public.payments.payments_currency_currencies_code_fkey",
+        "n|fk|public.payments.payments_currency_currencies_code_fkey",
+        "e|fk|public.payments.payments_currency_currencies_code_fkey",
+        "n|con|public.payments.payments_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.payments",
+        "n|sch|public",
+        "e|col|public.payments.currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_invoices"
+      ],
+      "writes": [
+        "s|fk|public.purchase_invoices.purchase_invoices_currency_currencies_code_fkey",
+        "n|fk|public.purchase_invoices.purchase_invoices_currency_currencies_code_fkey",
+        "e|fk|public.purchase_invoices.purchase_invoices_currency_currencies_code_fkey",
+        "n|con|public.purchase_invoices.purchase_invoices_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_invoices",
+        "n|sch|public",
+        "e|col|public.purchase_invoices.currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_orders"
+      ],
+      "writes": [
+        "s|fk|public.purchase_orders.purchase_orders_currency_currencies_code_fkey",
+        "n|fk|public.purchase_orders.purchase_orders_currency_currencies_code_fkey",
+        "e|fk|public.purchase_orders.purchase_orders_currency_currencies_code_fkey",
+        "n|con|public.purchase_orders.purchase_orders_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "e|col|public.purchase_orders.currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_requests"
+      ],
+      "writes": [
+        "s|fk|public.purchase_requests.purchase_requests_currency_currencies_code_fkey",
+        "n|fk|public.purchase_requests.purchase_requests_currency_currencies_code_fkey",
+        "e|fk|public.purchase_requests.purchase_requests_currency_currencies_code_fkey",
+        "n|con|public.purchase_requests.purchase_requests_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_requests",
+        "n|sch|public",
+        "e|col|public.purchase_requests.currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "request_for_quotations"
+      ],
+      "writes": [
+        "s|fk|public.request_for_quotations.request_for_quotations_currency_currencies_code_fkey",
+        "n|fk|public.request_for_quotations.request_for_quotations_currency_currencies_code_fkey",
+        "e|fk|public.request_for_quotations.request_for_quotations_currency_currencies_code_fkey",
+        "n|con|public.request_for_quotations.request_for_quotations_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.request_for_quotations",
+        "n|sch|public",
+        "e|col|public.request_for_quotations.currency"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_quotations"
+      ],
+      "writes": [
+        "s|fk|public.vendor_quotations.vendor_quotations_currency_currencies_code_fkey",
+        "n|fk|public.vendor_quotations.vendor_quotations_currency_currencies_code_fkey",
+        "e|fk|public.vendor_quotations.vendor_quotations_currency_currencies_code_fkey",
+        "n|con|public.vendor_quotations.vendor_quotations_currency_currencies_code_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_quotations",
+        "n|sch|public",
+        "e|col|public.vendor_quotations.currency"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "currencies"
+      ],
+      "writes": [
+        "s|tbl|public.currencies",
+        "n|tbl|public.currencies",
+        "e|tbl|public.currencies",
+        "n|rel|public.currencies",
+        "n|type|public.currencies"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "exchange_rates"
+      ],
+      "writes": [
+        "s|tbl|public.exchange_rates",
+        "n|tbl|public.exchange_rates",
+        "e|tbl|public.exchange_rates",
+        "n|rel|public.exchange_rates",
+        "n|type|public.exchange_rates"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "payments",
+        "exchange_rate"
+      ],
+      "writes": [
+        "s|col|public.payments.exchange_rate",
+        "n|col|public.payments.exchange_rate",
+        "e|col|public.payments.exchange_rate"
+      ],
+      "reads": [
+        "n|tbl|public.payments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "purchase_invoices",
+        "exchange_rate"
+      ],
+      "writes": [
+        "s|col|public.purchase_invoices.exchange_rate",
+        "n|col|public.purchase_invoices.exchange_rate",
+        "e|col|public.purchase_invoices.exchange_rate"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_invoices",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "purchase_orders",
+        "exchange_rate"
+      ],
+      "writes": [
+        "s|col|public.purchase_orders.exchange_rate",
+        "n|col|public.purchase_orders.exchange_rate",
+        "e|col|public.purchase_orders.exchange_rate"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "vendor_quotations",
+        "exchange_rate"
+      ],
+      "writes": [
+        "s|col|public.vendor_quotations.exchange_rate",
+        "n|col|public.vendor_quotations.exchange_rate",
+        "e|col|public.vendor_quotations.exchange_rate"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_quotations",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"currencies\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"exchange_rates\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"currencies\",\"code\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"currencies\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"currencies\",\"symbol\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"currencies\",\"decimal_places\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"currencies\",\"is_active\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"exchange_rates\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"exchange_rates\",\"from_currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"exchange_rates\",\"to_currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"exchange_rates\",\"rate\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"exchange_rates\",\"effective_date\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"exchange_rates\",\"source\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"exchange_rates\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"payments\",\"exchange_rate\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"purchase_invoices\",\"exchange_rate\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"purchase_orders\",\"exchange_rate\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vendor_quotations\",\"exchange_rate\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"exchange_rates_currency_date_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"exchange_rates\",\"exchange_rates_from_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"exchange_rates\",\"exchange_rates_to_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"supplier_items\",\"supplier_items_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"suppliers\",\"suppliers_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"payments\",\"payments_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"purchase_invoices\",\"purchase_invoices_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"purchase_orders\",\"purchase_orders_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"purchase_requests\",\"purchase_requests_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"request_for_quotations\",\"request_for_quotations_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"vendor_quotations\",\"vendor_quotations_currency_currencies_code_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"currencies\",\"currencies_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"exchange_rates\",\"exchange_rates_pkey\"]"
+    }
+  ]
+}

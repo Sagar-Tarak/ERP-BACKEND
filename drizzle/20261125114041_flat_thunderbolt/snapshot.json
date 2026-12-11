@@ -1,0 +1,719 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "29101ace-52bf-4d9c-a5de-9d2869cbec1c",
+  "prevIds": [
+    "d88bba4e-dee1-432f-a68a-c946ee81f112"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "supplier_items",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.supplier_items.currency",
+        "n|col|public.supplier_items.currency",
+        "e|col|public.supplier_items.currency"
+      ],
+      "reads": [
+        "n|tbl|public.supplier_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "suppliers",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.suppliers.currency",
+        "n|col|public.suppliers.currency",
+        "e|col|public.suppliers.currency"
+      ],
+      "reads": [
+        "n|tbl|public.suppliers",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "payments",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.payments.currency",
+        "n|col|public.payments.currency",
+        "e|col|public.payments.currency"
+      ],
+      "reads": [
+        "n|tbl|public.payments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "purchase_invoices",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.purchase_invoices.currency",
+        "n|col|public.purchase_invoices.currency",
+        "e|col|public.purchase_invoices.currency"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_invoices",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "purchase_orders",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.purchase_orders.currency",
+        "n|col|public.purchase_orders.currency",
+        "e|col|public.purchase_orders.currency"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "purchase_requests",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.purchase_requests.currency",
+        "n|col|public.purchase_requests.currency",
+        "e|col|public.purchase_requests.currency"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_requests",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "request_for_quotations",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.request_for_quotations.currency",
+        "n|col|public.request_for_quotations.currency",
+        "e|col|public.request_for_quotations.currency"
+      ],
+      "reads": [
+        "n|tbl|public.request_for_quotations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "vendor_quotations",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.vendor_quotations.currency",
+        "n|col|public.vendor_quotations.currency",
+        "e|col|public.vendor_quotations.currency"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_quotations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "audit_logs",
+        "old_values"
+      ],
+      "writes": [
+        "s|colprop|public.audit_logs.old_values.type",
+        "s|colprop|public.audit_logs.old_values.default"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.old_values"
+      ],
+      "sqlHash": "f1941d55767089f4"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "audit_logs",
+        "new_values"
+      ],
+      "writes": [
+        "s|colprop|public.audit_logs.new_values.type",
+        "s|colprop|public.audit_logs.new_values.default"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.new_values"
+      ],
+      "sqlHash": "8341b7f928a8ecd6"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "audit_logs",
+        "metadata"
+      ],
+      "writes": [
+        "s|colprop|public.audit_logs.metadata.type",
+        "s|colprop|public.audit_logs.metadata.default"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.metadata"
+      ],
+      "sqlHash": "ec5e2e7d5f50a673"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "items",
+        "custom_fields"
+      ],
+      "writes": [
+        "s|colprop|public.items.custom_fields.type",
+        "s|colprop|public.items.custom_fields.default"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.custom_fields"
+      ],
+      "sqlHash": "8c4e8eef9b68cbf2"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "suppliers",
+        "custom_fields"
+      ],
+      "writes": [
+        "s|colprop|public.suppliers.custom_fields.type",
+        "s|colprop|public.suppliers.custom_fields.default"
+      ],
+      "reads": [
+        "n|tbl|public.suppliers",
+        "n|sch|public",
+        "n|col|public.suppliers.custom_fields"
+      ],
+      "sqlHash": "c807c9d7477b8516"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "grn_items",
+        "serial_numbers"
+      ],
+      "writes": [
+        "s|colprop|public.grn_items.serial_numbers.type",
+        "s|colprop|public.grn_items.serial_numbers.default"
+      ],
+      "reads": [
+        "n|tbl|public.grn_items",
+        "n|sch|public",
+        "n|col|public.grn_items.serial_numbers"
+      ],
+      "sqlHash": "b5d0791a89aafe61"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "po_amendments",
+        "changes"
+      ],
+      "writes": [
+        "s|colprop|public.po_amendments.changes.type",
+        "s|colprop|public.po_amendments.changes.default"
+      ],
+      "reads": [
+        "n|tbl|public.po_amendments",
+        "n|sch|public",
+        "n|col|public.po_amendments.changes"
+      ],
+      "sqlHash": "a94af6a8e0acb1b6"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "purchase_orders",
+        "custom_fields"
+      ],
+      "writes": [
+        "s|colprop|public.purchase_orders.custom_fields.type",
+        "s|colprop|public.purchase_orders.custom_fields.default"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|col|public.purchase_orders.custom_fields"
+      ],
+      "sqlHash": "9a18636a3db1bc13"
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "items",
+        "items_company_code_uniq"
+      ],
+      "writes": [
+        "s|idx|public.items_company_code_uniq",
+        "n|idx|public.items_company_code_uniq",
+        "e|idx|public.items_company_code_uniq",
+        "n|rel|public.items_company_code_uniq"
+      ],
+      "reads": [
+        "n|tbl|public.items",
+        "n|sch|public",
+        "n|col|public.items.company_id",
+        "n|col|public.items.code"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.items.code.company_id"
+      ],
+      "sqlHash": "e6964e226474dad2"
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "suppliers",
+        "suppliers_company_code_uniq"
+      ],
+      "writes": [
+        "s|idx|public.suppliers_company_code_uniq",
+        "n|idx|public.suppliers_company_code_uniq",
+        "e|idx|public.suppliers_company_code_uniq",
+        "n|rel|public.suppliers_company_code_uniq"
+      ],
+      "reads": [
+        "n|tbl|public.suppliers",
+        "n|sch|public",
+        "n|col|public.suppliers.company_id",
+        "n|col|public.suppliers.code"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.suppliers.code.company_id"
+      ],
+      "sqlHash": "85657b3170e08c2f"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_invoices"
+      ],
+      "writes": [
+        "s|fk|public.purchase_invoices.purchase_invoices_oCWkKk0P4rVV_fkey",
+        "n|fk|public.purchase_invoices.purchase_invoices_oCWkKk0P4rVV_fkey",
+        "e|fk|public.purchase_invoices.purchase_invoices_oCWkKk0P4rVV_fkey",
+        "n|con|public.purchase_invoices.purchase_invoices_oCWkKk0P4rVV_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_invoices",
+        "n|sch|public",
+        "n|tbl|public.approval_instances",
+        "n|sch|public",
+        "n|col|public.purchase_invoices.approval_instance_id",
+        "n|col|public.approval_instances.id",
+        "e|uniqueness|public.approval_instances.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_orders"
+      ],
+      "writes": [
+        "s|fk|public.purchase_orders.purchase_orders_approval_instance_id_approval_instances_id_fkey",
+        "n|fk|public.purchase_orders.purchase_orders_approval_instance_id_approval_instances_id_fkey",
+        "e|fk|public.purchase_orders.purchase_orders_approval_instance_id_approval_instances_id_fkey",
+        "n|con|public.purchase_orders.purchase_orders_approval_instance_id_approval_instances_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|tbl|public.approval_instances",
+        "n|sch|public",
+        "n|col|public.purchase_orders.approval_instance_id",
+        "n|col|public.approval_instances.id",
+        "e|uniqueness|public.approval_instances.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_requests"
+      ],
+      "writes": [
+        "s|fk|public.purchase_requests.purchase_requests_NXTriJF3mwrF_fkey",
+        "n|fk|public.purchase_requests.purchase_requests_NXTriJF3mwrF_fkey",
+        "e|fk|public.purchase_requests.purchase_requests_NXTriJF3mwrF_fkey",
+        "n|con|public.purchase_requests.purchase_requests_NXTriJF3mwrF_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_requests",
+        "n|sch|public",
+        "n|tbl|public.approval_instances",
+        "n|sch|public",
+        "n|col|public.purchase_requests.approval_instance_id",
+        "n|col|public.approval_instances.id",
+        "e|uniqueness|public.approval_instances.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_requests"
+      ],
+      "writes": [
+        "s|fk|public.purchase_requests.purchase_requests_Lj9Pk7clYc7Z_fkey",
+        "n|fk|public.purchase_requests.purchase_requests_Lj9Pk7clYc7Z_fkey",
+        "e|fk|public.purchase_requests.purchase_requests_Lj9Pk7clYc7Z_fkey",
+        "n|con|public.purchase_requests.purchase_requests_Lj9Pk7clYc7Z_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_requests",
+        "n|sch|public",
+        "n|tbl|public.request_for_quotations",
+        "n|sch|public",
+        "n|col|public.purchase_requests.converted_to_rfq_id",
+        "n|col|public.request_for_quotations.id",
+        "e|uniqueness|public.request_for_quotations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "purchase_requests"
+      ],
+      "writes": [
+        "s|fk|public.purchase_requests.purchase_requests_converted_to_po_id_purchase_orders_id_fkey",
+        "n|fk|public.purchase_requests.purchase_requests_converted_to_po_id_purchase_orders_id_fkey",
+        "e|fk|public.purchase_requests.purchase_requests_converted_to_po_id_purchase_orders_id_fkey",
+        "n|con|public.purchase_requests.purchase_requests_converted_to_po_id_purchase_orders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.purchase_requests",
+        "n|sch|public",
+        "n|tbl|public.purchase_orders",
+        "n|sch|public",
+        "n|col|public.purchase_requests.converted_to_po_id",
+        "n|col|public.purchase_orders.id",
+        "e|uniqueness|public.purchase_orders.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "request_for_quotations"
+      ],
+      "writes": [
+        "s|fk|public.request_for_quotations.request_for_quotations_ljJkWgHKWyeu_fkey",
+        "n|fk|public.request_for_quotations.request_for_quotations_ljJkWgHKWyeu_fkey",
+        "e|fk|public.request_for_quotations.request_for_quotations_ljJkWgHKWyeu_fkey",
+        "n|con|public.request_for_quotations.request_for_quotations_ljJkWgHKWyeu_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.request_for_quotations",
+        "n|sch|public",
+        "n|tbl|public.approval_instances",
+        "n|sch|public",
+        "n|col|public.request_for_quotations.approval_instance_id",
+        "n|col|public.approval_instances.id",
+        "e|uniqueness|public.approval_instances.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_invoices",
+        "name": "purchase_invoices_oCWkKk0P4rVV_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "approval_instance_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "approval_instances",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_orders",
+        "name": "purchase_orders_approval_instance_id_approval_instances_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "approval_instance_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "approval_instances",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_requests",
+        "name": "purchase_requests_NXTriJF3mwrF_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "approval_instance_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "approval_instances",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_requests",
+        "name": "purchase_requests_Lj9Pk7clYc7Z_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "converted_to_rfq_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "request_for_quotations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "purchase_requests",
+        "name": "purchase_requests_converted_to_po_id_purchase_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "converted_to_po_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "purchase_orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_for_quotations",
+        "name": "request_for_quotations_ljJkWgHKWyeu_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "approval_instance_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "approval_instances",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"supplier_items\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"suppliers\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"payments\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"purchase_invoices\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"purchase_orders\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"purchase_requests\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"request_for_quotations\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vendor_quotations\",\"currency\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"audit_logs\",\"old_values\"]",
+      "set": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"audit_logs\",\"new_values\"]",
+      "set": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"audit_logs\",\"metadata\"]",
+      "set": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"items\",\"custom_fields\"]",
+      "set": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"suppliers\",\"custom_fields\"]",
+      "set": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"grn_items\",\"serial_numbers\"]",
+      "set": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"po_amendments\",\"changes\"]",
+      "set": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"purchase_orders\",\"custom_fields\"]",
+      "set": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"items_company_code_uniq\"]",
+      "set": {
+        "where": "\"deleted_at\" IS NULL"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"suppliers_company_code_uniq\"]",
+      "set": {
+        "where": "\"deleted_at\" IS NULL"
+      }
+    }
+  ]
+}
