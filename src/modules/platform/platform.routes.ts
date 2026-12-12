@@ -1,3 +1,4 @@
+import { idParamSchema } from "../../shared/validation/common.schemas";
 import { Router } from "express";
 import { z } from "zod";
 import {
@@ -23,13 +24,13 @@ router.post(
 );
 router.put(
   "/plans/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   validateBody(schema.updatePlanSchema),
   controller.updatePlan,
 );
 router.delete(
   "/plans/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   controller.deletePlan,
 );
 

@@ -1,6 +1,6 @@
+import { idParamSchema } from "../../../shared/validation/common.schemas";
 import { Router } from "express";
 import { auditMutations } from "../../../middleware/audit";
-import { z } from "zod";
 import {
   validateBody,
   validateParams,
@@ -22,7 +22,7 @@ router.get("/", validateQuery(listQuerySchema), controller.list);
 router.get(
   "/:id",
   validateQuery(listQuerySchema),
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   controller.getById,
 );
 router.post(
@@ -33,14 +33,14 @@ router.post(
 );
 router.put(
   "/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requirePermission("masters:warehouse:write"),
   validateBody(schema.updateWarehouseSchema),
   controller.update,
 );
 router.delete(
   "/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requirePermission("masters:inventory:delete"),
   controller.remove,
 );

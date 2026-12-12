@@ -1,4 +1,5 @@
-import { defineQueryConfig } from "../../../shared/db/query-engine";
+import { activeOnlyAlias, defineQueryConfig } from "../../../shared/db/query-engine";
+
 export const paymentTermsQueryConfig = defineQueryConfig({
   model: "paymentTerms",
   softDelete: true,
@@ -7,6 +8,7 @@ export const paymentTermsQueryConfig = defineQueryConfig({
     { field: "name", type: "string", searchable: true, sortable: true },
     { field: "code", type: "string", searchable: true, sortable: true },
     { field: "days", type: "number", sortable: true },
-    { field: "isActive", type: "boolean", filterable: true },
+    { field: "isActive", type: "boolean", filterable: true, sortable: true },
   ],
+  queryAliases: activeOnlyAlias,
 });

@@ -1,13 +1,10 @@
 import { prisma } from "../../db/prisma";
-import {
-  Prisma,
-  type companyFeatureOverrides,
-  type features,
-  type plans,
-  type subscriptions,
-} from "../../generated/prisma/client";
+import { Prisma, type subscriptions } from "../../generated/prisma/client";
+import { executeQuery } from "../../shared/db/query-engine";
+import { serializeRow, serializeRows } from "../../shared/db/serialize";
 import { AppError } from "../../shared/http/errors";
 import { afterCommit, runInTransaction } from "../../db/after-commit";
+import { auditLogsQueryConfig } from "./platform.query.config";
 import type {
   AssignSubscriptionInput,
   CreateFeatureInput,
@@ -16,57 +13,13 @@ import type {
   UpsertFeatureOverrideInput,
 } from "./platform.schema";
 
-function mapPlan(row: plans) {
-  return {
-    id: row.id,
-    name: row.name,
-    slug: row.slug,
-    description: row.description,
-    monthlyPrice: row.monthlyPrice.toString(),
-    yearlyPrice: row.yearlyPrice.toString(),
-    status: row.status,
-    sortOrder: row.sortOrder,
-    isPublic: row.isPublic,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
-function mapSubscription(row: subscriptions) {
-  return {
-    id: row.id,
-    companyId: row.companyId,
-    planId: row.planId,
-    status: row.status,
-    currentPeriodStart: row.currentPeriodStart,
-    currentPeriodEnd: row.currentPeriodEnd,
-    trialEndsAt: row.trialEndsAt,
-    cancelledAt: row.cancelledAt,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
-function mapFeatureOverride(row: companyFeatureOverrides) {
-  return {
-    id: row.id,
-    companyId: row.companyId,
-    featureKey: row.featureKey,
-    isEnabled: row.isEnabled,
-    limitValue: row.limitValue,
-    reason: row.reason,
-    createdBy: row.createdBy,
-    createdAt: row.createdAt,
-  };
-}
-
 // ─── Plans ────────────────────────────────────────────────────────────────────
 
 export async function listPlans() {
   const rows = await prisma.plans.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
-  return rows.map(mapPlan);
+  return serializeRows(rows);
 }
 
 export async function createPlan(data: CreatePlanInput) {
@@ -93,7 +46,7 @@ export async function createPlan(data: CreatePlanInput) {
     },
   });
 
-  return mapPlan(created);
+  return serializeRow(created);
 }
 
 export async function updatePlan(id: string, data: UpdatePlanInput) {
@@ -123,7 +76,7 @@ export async function updatePlan(id: string, data: UpdatePlanInput) {
     },
   });
 
-  return mapPlan(updated);
+  return serializeRow(updated);
 }
 
 export async function deletePlan(id: string) {
@@ -145,7 +98,7 @@ export async function deletePlan(id: string) {
   const deleted = await prisma.plans.delete({
     where: { id },
   });
-  return mapPlan(deleted);
+  return serializeRow(deleted);
 }
 
 // ─── Subscriptions ────────────────────────────────────────────────────────────
@@ -253,7 +206,7 @@ export async function assignSubscription(
     return sub;
   });
 
-  return mapSubscription(result);
+  return result;
 }
 
 // ─── Features & Company Overrides ─────────────────────────────────────────────
@@ -288,11 +241,10 @@ export async function createFeature(data: CreateFeatureInput) {
 }
 
 export async function listCompanyOverrides(companyId: string) {
-  const rows = await prisma.companyFeatureOverrides.findMany({
-    where: { companyId: companyId },
+  return prisma.companyFeatureOverrides.findMany({
+    where: { companyId },
     orderBy: { featureKey: "asc" },
   });
-  return rows.map(mapFeatureOverride);
 }
 
 export async function upsertCompanyOverride(
@@ -300,31 +252,21 @@ export async function upsertCompanyOverride(
   actorUserId: string,
   data: UpsertFeatureOverrideInput,
 ) {
-  const existing = await prisma.companyFeatureOverrides.findUnique({
+  return prisma.companyFeatureOverrides.upsert({
     where: {
       companyId_featureKey: {
-        companyId: companyId,
+        companyId,
         featureKey: data.featureKey,
       },
     },
-  });
-
-  if (existing) {
-    const updated = await prisma.companyFeatureOverrides.update({
-      where: { id: existing.id },
-      data: {
-        isEnabled: data.isEnabled,
-        limitValue: data.limitValue ?? null,
-        reason: data.reason,
-      },
-    });
-    return mapFeatureOverride(updated);
-  }
-
-  const created = await prisma.companyFeatureOverrides.create({
-    data: {
+    update: {
+      isEnabled: data.isEnabled,
+      limitValue: data.limitValue ?? null,
+      reason: data.reason,
+    },
+    create: {
       id: crypto.randomUUID(),
-      companyId: companyId,
+      companyId,
       featureKey: data.featureKey,
       isEnabled: data.isEnabled,
       limitValue: data.limitValue ?? null,
@@ -332,19 +274,28 @@ export async function upsertCompanyOverride(
       createdBy: actorUserId,
     },
   });
-  return mapFeatureOverride(created);
 }
 
 // ─── Audit Logs ───────────────────────────────────────────────────────────────
 
-export async function listAuditLogs(limit = 100) {
-  const rows = await prisma.auditLogs.findMany({
-    include: {
-      users: { select: { name: true, email: true } },
-    },
-    orderBy: { createdAt: "desc" },
-    take: Math.min(limit, 500),
-  });
+export async function listAuditLogs(query: Record<string, unknown> = {}) {
+  const { rows } = await executeQuery<{
+    id: string;
+    companyId: string | null;
+    userId: string | null;
+    action: string;
+    tableName: string;
+    recordId: string;
+    oldValues: unknown;
+    newValues: unknown;
+    createdAt: Date;
+    users: { name: string; email: string } | null;
+  }>(
+    auditLogsQueryConfig,
+    undefined,
+    { limit: 100, ...query },
+    { include: { users: { select: { name: true, email: true } } } },
+  );
 
   return rows.map((row) => ({
     id: row.id,

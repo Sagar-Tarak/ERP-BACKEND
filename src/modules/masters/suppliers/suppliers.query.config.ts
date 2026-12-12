@@ -1,4 +1,5 @@
 import { defineQueryConfig } from "../../../shared/db/query-engine";
+
 export const suppliersQueryConfig = defineQueryConfig({
   model: "suppliers",
   softDelete: true,
@@ -6,6 +7,15 @@ export const suppliersQueryConfig = defineQueryConfig({
   columns: [
     { field: "name", type: "string", searchable: true, sortable: true },
     { field: "code", type: "string", searchable: true, sortable: true },
-    { field: "status", type: "string", filterable: true },
+    { field: "email", type: "string", searchable: true },
+    { field: "taxNumber", type: "string", searchable: true },
+    {
+      field: "status",
+      type: "enum",
+      filterable: true,
+      sortable: true,
+      enumValues: ["active", "inactive", "blacklisted"],
+    },
+    { field: "createdAt", type: "date", sortable: true },
   ],
 });

@@ -1,6 +1,6 @@
+import { idParamSchema } from "../../../shared/validation/common.schemas";
 import { Router } from "express";
 import { auditMutations } from "../../../middleware/audit";
-import { z } from "zod";
 import {
   validateBody,
   validateParams,
@@ -33,14 +33,14 @@ router.post(
 );
 router.put(
   "/rates/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requirePermission("masters:finance:write"),
   validateBody(schema.updateTaxRateSchema),
   controller.updateRate,
 );
 router.delete(
   "/rates/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requirePermission("masters:accounts:write"),
   controller.removeRate,
 );
@@ -54,7 +54,7 @@ router.post(
 );
 router.delete(
   "/groups/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requirePermission("masters:accounts:write"),
   controller.removeGroup,
 );

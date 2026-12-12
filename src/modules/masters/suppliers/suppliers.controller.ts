@@ -1,69 +1,44 @@
 import type { Request, Response } from "express";
-import {
-  buildPaginationMeta,
-  parsePagination,
-} from "../../../shared/db/pagination";
 import { created, ok, paginated } from "../../../shared/http/response";
 import * as service from "./suppliers.service";
 
-export async function list(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const { page, limit, offset, search, sortOrder } = parsePagination(
+export async function list(_req: Request, res: Response) {
+  const { rows, meta } = await service.listSuppliers(
+    res.locals.companyId,
     res.locals.validatedQuery,
   );
-  const rawStatus = res.locals.validatedQuery.status;
-  const status =
-    rawStatus === "active" ||
-    rawStatus === "inactive" ||
-    rawStatus === "blacklisted"
-      ? rawStatus
-      : undefined;
-
-  const { rows, total } = await service.listSuppliers(companyId, {
-    search,
-    status,
-    limit,
-    offset,
-    sortOrder,
-  });
-
-  paginated(res, rows, buildPaginationMeta(total, page, limit));
+  paginated(res, rows, meta);
 }
 
-export async function getById(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function getById(_req: Request, res: Response) {
   const record = await service.getSupplierById(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
   );
   ok(res, record);
 }
 
 export async function create(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const user = res.locals.user;
-  const data = req.body;
-
-  const record = await service.createSupplier(companyId, user.id, data);
+  const record = await service.createSupplier(
+    res.locals.companyId,
+    res.locals.user.id,
+    req.body,
+  );
   created(res, record);
 }
 
 export async function update(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = req.body;
-
   const record = await service.updateSupplier(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
-    data,
+    req.body,
   );
   ok(res, record);
 }
 
-export async function remove(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function remove(_req: Request, res: Response) {
   const record = await service.deleteSupplier(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
   );
   ok(res, record);
@@ -72,21 +47,17 @@ export async function remove(req: Request, res: Response) {
 // ─── Contacts ─────────────────────────────────────────────────────────────────
 
 export async function addContact(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = req.body;
-
   const record = await service.addContact(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.supplierId),
-    data,
+    req.body,
   );
   created(res, record);
 }
 
-export async function removeContact(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function removeContact(_req: Request, res: Response) {
   const record = await service.removeContact(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.supplierId),
     String(res.locals.validatedParams?.contactId),
   );
@@ -96,21 +67,17 @@ export async function removeContact(req: Request, res: Response) {
 // ─── Addresses ────────────────────────────────────────────────────────────────
 
 export async function addAddress(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = req.body;
-
   const record = await service.addAddress(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.supplierId),
-    data,
+    req.body,
   );
   created(res, record);
 }
 
-export async function removeAddress(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function removeAddress(_req: Request, res: Response) {
   const record = await service.removeAddress(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.supplierId),
     String(res.locals.validatedParams?.addressId),
   );
@@ -120,21 +87,17 @@ export async function removeAddress(req: Request, res: Response) {
 // ─── Supplier Items ───────────────────────────────────────────────────────────
 
 export async function upsertItem(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = req.body;
-
   const record = await service.upsertSupplierItem(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.supplierId),
-    data,
+    req.body,
   );
   created(res, record);
 }
 
-export async function removeItem(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function removeItem(_req: Request, res: Response) {
   const record = await service.removeSupplierItem(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.supplierId),
     String(res.locals.validatedParams?.itemId),
   );

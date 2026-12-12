@@ -1,48 +1,19 @@
 import { prisma } from "../../../db/prisma";
-import type { Prisma, budgets } from "../../../generated/prisma/client";
-import { assertBelongsToCompany } from "../../../shared/db/tenant-guard";
-import { AppError } from "../../../shared/http/errors";
+import { executeQuery } from "../../../shared/db/query-engine";
+import { serializeRow } from "../../../shared/db/serialize";
+import {
+  assertBelongsToCompany,
+  findTenantRecordOrThrow,
+} from "../../../shared/db/tenant-guard";
+import { budgetsQueryConfig } from "./budgets.query.config";
 import type { CreateBudgetInput, UpdateBudgetInput } from "./budgets.schema";
-
-function mapBudget(row: budgets) {
-  return {
-    id: row.id,
-    companyId: row.companyId,
-    departmentId: row.departmentId,
-    costCenterId: row.costCenterId,
-    financialYear: row.financialYear,
-    allocatedAmount: row.allocatedAmount.toString(),
-    committedAmount: row.committedAmount.toString(),
-    spentAmount: row.spentAmount.toString(),
-    isActive: row.isActive,
-    createdBy: row.createdBy,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
 
 export async function listBudgets(
   companyId: string,
-  opts: {
-    financialYear?: string;
-    departmentId?: string;
-    costCenterId?: string;
-    pagination?: { skip?: number; take?: number };
-  },
+  query: Record<string, unknown>,
 ) {
-  const where: Prisma.budgetsWhereInput = {
-    companyId: companyId,
-    ...(opts.financialYear ? { financialYear: opts.financialYear } : {}),
-    ...(opts.departmentId ? { departmentId: opts.departmentId } : {}),
-    ...(opts.costCenterId ? { costCenterId: opts.costCenterId } : {}),
-  };
-
-  const rows = await prisma.budgets.findMany({
-    ...(opts.pagination ?? {}),
-    where,
-    orderBy: { financialYear: "desc" },
-  });
-  return rows.map(mapBudget);
+  const { rows } = await executeQuery(budgetsQueryConfig, companyId, query);
+  return rows;
 }
 
 export async function createBudget(
@@ -68,7 +39,7 @@ export async function createBudget(
   const created = await prisma.budgets.create({
     data: {
       id: crypto.randomUUID(),
-      companyId: companyId,
+      companyId,
       departmentId: data.departmentId,
       costCenterId: data.costCenterId,
       financialYear: data.financialYear,
@@ -78,7 +49,7 @@ export async function createBudget(
     },
   });
 
-  return mapBudget(created);
+  return serializeRow(created);
 }
 
 export async function updateBudget(
@@ -86,11 +57,7 @@ export async function updateBudget(
   id: string,
   data: UpdateBudgetInput,
 ) {
-  const existing = await prisma.budgets.findFirst({
-    where: { id, companyId: companyId },
-    select: { id: true },
-  });
-  if (!existing) throw AppError.notFound("Budget not found");
+  await findTenantRecordOrThrow("budgets", id, companyId, "Budget");
 
   const updated = await prisma.budgets.update({
     where: { id },
@@ -103,5 +70,5 @@ export async function updateBudget(
     },
   });
 
-  return mapBudget(updated);
+  return serializeRow(updated);
 }

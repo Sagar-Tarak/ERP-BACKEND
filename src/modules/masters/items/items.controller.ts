@@ -1,74 +1,44 @@
 import type { Request, Response } from "express";
-import {
-  buildPaginationMeta,
-  parsePagination,
-} from "../../../shared/db/pagination";
 import { created, ok, paginated } from "../../../shared/http/response";
 import * as service from "./items.service";
 
-export async function list(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const { page, limit, offset, search, sortOrder } = parsePagination(
+export async function list(_req: Request, res: Response) {
+  const { rows, meta } = await service.listItems(
+    res.locals.companyId,
     res.locals.validatedQuery,
   );
-  const activeOnly = res.locals.validatedQuery.activeOnly === "true";
-  const categoryId =
-    typeof res.locals.validatedQuery.categoryId === "string"
-      ? res.locals.validatedQuery.categoryId.trim()
-      : undefined;
-  const rawType = res.locals.validatedQuery.type;
-  const type =
-    rawType === "product" || rawType === "service" || rawType === "asset"
-      ? rawType
-      : undefined;
-
-  const { rows, total } = await service.listItems(companyId, {
-    search,
-    activeOnly,
-    categoryId,
-    type,
-    limit,
-    offset,
-    sortOrder,
-  });
-
-  paginated(res, rows, buildPaginationMeta(total, page, limit));
+  paginated(res, rows, meta);
 }
 
-export async function getById(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function getById(_req: Request, res: Response) {
   const record = await service.getItemById(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
   );
   ok(res, record);
 }
 
 export async function create(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const user = res.locals.user;
-  const data = req.body;
-
-  const record = await service.createItem(companyId, user.id, data);
+  const record = await service.createItem(
+    res.locals.companyId,
+    res.locals.user.id,
+    req.body,
+  );
   created(res, record);
 }
 
 export async function update(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = req.body;
-
   const record = await service.updateItem(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
-    data,
+    req.body,
   );
   ok(res, record);
 }
 
-export async function remove(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function remove(_req: Request, res: Response) {
   const record = await service.deleteItem(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
   );
   ok(res, record);

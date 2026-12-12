@@ -1,73 +1,51 @@
 import type { Request, Response } from "express";
-import { created, fail, ok } from "../../../shared/http/response";
+import { created, ok } from "../../../shared/http/response";
 import * as service from "./taxes.service";
-import { optionalPagination } from "../../../shared/db/pagination";
 
-export async function listRates(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const search =
-    typeof res.locals.validatedQuery.search === "string"
-      ? res.locals.validatedQuery.search.trim()
-      : undefined;
-  const activeOnly = res.locals.validatedQuery.activeOnly === "true";
-
-  const data = await service.listTaxRates(companyId, {
-    search,
-    activeOnly,
-    pagination: optionalPagination(res.locals.validatedQuery),
-  });
+export async function listRates(_req: Request, res: Response) {
+  const data = await service.listTaxRates(
+    res.locals.companyId,
+    res.locals.validatedQuery,
+  );
   ok(res, data);
 }
 
 export async function createRate(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = req.body;
-
-  const record = await service.createTaxRate(companyId, data);
+  const record = await service.createTaxRate(res.locals.companyId, req.body);
   created(res, record);
 }
 
 export async function updateRate(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = req.body;
-
   const updated = await service.updateTaxRate(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
-    data,
+    req.body,
   );
   ok(res, updated);
 }
 
-export async function removeRate(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function removeRate(_req: Request, res: Response) {
   const deleted = await service.deleteTaxRate(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
   );
   ok(res, deleted);
 }
 
 export async function listGroups(_req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = await service.listTaxGroups(companyId);
+  const data = await service.listTaxGroups(res.locals.companyId);
   ok(res, data);
 }
 
 export async function createGroup(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
-  const data = req.body;
-
-  const record = await service.createTaxGroup(companyId, data);
+  const record = await service.createTaxGroup(res.locals.companyId, req.body);
   created(res, record);
 }
 
-export async function removeGroup(req: Request, res: Response) {
-  const companyId = res.locals.companyId;
+export async function removeGroup(_req: Request, res: Response) {
   const deleted = await service.deleteTaxGroup(
-    companyId,
+    res.locals.companyId,
     String(res.locals.validatedParams?.id),
   );
-
   ok(res, deleted);
 }

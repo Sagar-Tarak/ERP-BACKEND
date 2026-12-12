@@ -1,11 +1,13 @@
 import { prisma } from "../../../db/prisma";
-import type { Prisma, itemCategories } from "../../../generated/prisma/client";
-import { buildSearchFilter } from "../../../shared/db/query-helpers";
+import { executeQuery } from "../../../shared/db/query-engine";
 import {
   assertBelongsToCompany,
+  assertUniqueInCompany,
   findTenantRecordOrThrow,
+  softDeleteTenantRecord,
 } from "../../../shared/db/tenant-guard";
 import { AppError } from "../../../shared/http/errors";
+import { categoriesQueryConfig } from "./categories.query.config";
 import type {
   CreateCategoryInput,
   UpdateCategoryInput,
@@ -13,27 +15,9 @@ import type {
 
 export async function listCategories(
   companyId: string,
-  opts: {
-    search?: string;
-    activeOnly?: boolean;
-    parentId?: string;
-    pagination?: { skip?: number; take?: number };
-  },
+  query: Record<string, unknown>,
 ) {
-  const orFilter = buildSearchFilter(opts.search, "name", "code");
-  const where: Prisma.itemCategoriesWhereInput = {
-    companyId: companyId,
-    deletedAt: null,
-    ...(opts.activeOnly ? { isActive: true } : {}),
-    ...(opts.parentId ? { parentId: opts.parentId } : {}),
-    ...(orFilter ? { OR: orFilter } : {}),
-  };
-
-  const rows = await prisma.itemCategories.findMany({
-    ...(opts.pagination ?? {}),
-    where,
-    orderBy: { name: "asc" },
-  });
+  const { rows } = await executeQuery(categoriesQueryConfig, companyId, query);
   return rows;
 }
 
@@ -47,11 +31,21 @@ export async function createCategory(
     companyId,
     "Parent category",
   );
+  if (data.code) {
+    await assertUniqueInCompany(
+      "itemCategories",
+      companyId,
+      "code",
+      data.code,
+      undefined,
+      `Category '${data.code}'`,
+    );
+  }
 
-  const created = await prisma.itemCategories.create({
+  return prisma.itemCategories.create({
     data: {
       id: crypto.randomUUID(),
-      companyId: companyId,
+      companyId,
       name: data.name,
       code: data.code,
       parentId: data.parentId ?? null,
@@ -59,8 +53,6 @@ export async function createCategory(
       isActive: data.isActive,
     },
   });
-
-  return created;
 }
 
 export async function updateCategory(
@@ -68,19 +60,6 @@ export async function updateCategory(
   id: string,
   data: UpdateCategoryInput,
 ) {
-  if (data.code !== undefined) {
-    const duplicate = await prisma.itemCategories.findFirst({
-      where: {
-        companyId: companyId,
-        deletedAt: null,
-        code: data.code,
-        id: { not: id },
-      },
-      select: { id: true },
-    });
-    if (duplicate) throw AppError.conflict("Category code already exists");
-  }
-
   if (data.parentId === id) {
     throw AppError.badRequest("A category cannot be its own parent");
   }
@@ -90,33 +69,26 @@ export async function updateCategory(
     companyId,
     "Parent category",
   );
-
   await findTenantRecordOrThrow("itemCategories", id, companyId, "Category");
+  if (data.code !== undefined) {
+    await assertUniqueInCompany(
+      "itemCategories",
+      companyId,
+      "code",
+      data.code,
+      id,
+      `Category '${data.code}'`,
+    );
+  }
 
-  const updated = await prisma.itemCategories.update({
+  return prisma.itemCategories.update({
     where: { id },
-    data: {
-      ...(data.name !== undefined ? { name: data.name } : {}),
-      ...(data.code !== undefined ? { code: data.code } : {}),
-      ...(data.parentId !== undefined ? { parentId: data.parentId } : {}),
-      ...(data.description !== undefined
-        ? { description: data.description }
-        : {}),
-      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-      updatedAt: new Date(),
-    },
+    data: { ...data, updatedAt: new Date() },
   });
-
-  return updated;
 }
 
 export async function deleteCategory(companyId: string, id: string) {
-  await findTenantRecordOrThrow("itemCategories", id, companyId, "Category");
-
-  const deleted = await prisma.itemCategories.update({
-    where: { id },
-    data: { deletedAt: new Date(), isActive: false, updatedAt: new Date() },
+  return softDeleteTenantRecord("itemCategories", id, companyId, "Category", {
+    extraData: { updatedAt: new Date() },
   });
-
-  return deleted;
 }

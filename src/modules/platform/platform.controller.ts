@@ -116,11 +116,7 @@ export async function upsertCompanyOverride(req: Request, res: Response) {
   ok(res, override);
 }
 
-export async function listAuditLogs(req: Request, res: Response) {
-  const rawLimit = Number(res.locals.validatedQuery.limit);
-  const limit = Number.isFinite(rawLimit)
-    ? Math.max(1, Math.min(500, Math.floor(rawLimit)))
-    : 100;
-  const data = await service.listAuditLogs(limit);
+export async function listAuditLogs(_req: Request, res: Response) {
+  const data = await service.listAuditLogs(res.locals.validatedQuery);
   ok(res, data);
 }

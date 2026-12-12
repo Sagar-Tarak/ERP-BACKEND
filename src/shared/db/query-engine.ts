@@ -1,6 +1,7 @@
 import { prisma } from "../../db/prisma";
 import { AppError } from "../http/errors";
 import { buildPaginationMeta } from "./pagination";
+import { serializeRows } from "./serialize";
 import type { PaginationMeta } from "../http/response";
 import type { DbExecutor } from "../engines/code-generator";
 
@@ -26,6 +27,11 @@ export type QueryConfig = {
     string,
     (value: string) => Record<string, unknown> | undefined
   >;
+};
+
+export const activeOnlyAlias = {
+  activeOnly: (value: string) =>
+    value === "true" ? { isActive: true } : undefined,
 };
 
 export function defineQueryConfig<const T extends QueryConfig>(config: T): T {
@@ -61,11 +67,15 @@ function parseValue(
   return value;
 }
 
-export async function executeQuery<T = unknown>(
+export async function executeQuery<T extends Record<string, unknown> = Record<string, unknown>>(
   config: QueryConfig,
   companyId: string | undefined,
   rawQuery: Record<string, unknown>,
-  options: { executor?: DbExecutor; baseWhere?: Record<string, unknown> } = {},
+  options: {
+    executor?: DbExecutor;
+    baseWhere?: Record<string, unknown>;
+    include?: Record<string, unknown>;
+  } = {},
 ): Promise<{ rows: T[]; meta: PaginationMeta }> {
   if (config.tenantScoped !== false && !companyId)
     throw AppError.badRequest("Missing company context");
@@ -135,8 +145,12 @@ export async function executeQuery<T = unknown>(
       orderBy: { [sortBy]: sortOrder },
       skip: (page - 1) * limit,
       take: limit,
+      ...(options.include ? { include: options.include } : {}),
     }),
     model.count({ where }),
   ]);
-  return { rows, meta: buildPaginationMeta(total, page, limit) };
+  return {
+    rows: serializeRows(rows) as unknown as T[],
+    meta: buildPaginationMeta(total, page, limit),
+  };
 }

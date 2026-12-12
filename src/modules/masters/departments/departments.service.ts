@@ -1,12 +1,12 @@
 import { prisma } from "../../../db/prisma";
-import type { Prisma, departments } from "../../../generated/prisma/client";
-import { buildSearchFilter } from "../../../shared/db/query-helpers";
+import { executeQuery } from "../../../shared/db/query-engine";
 import {
   assertUserInCompany,
   findTenantRecordOrThrow,
+  softDeleteTenantRecord,
 } from "../../../shared/db/tenant-guard";
-import { codeGenerationService } from "../../../shared/services/code-generation.service";
-import { AppError } from "../../../shared/http/errors";
+import { generateNextCode } from "../../../shared/engines/code-generator";
+import { departmentsQueryConfig } from "./departments.query.config";
 import type {
   CreateDepartmentInput,
   UpdateDepartmentInput,
@@ -14,25 +14,9 @@ import type {
 
 export async function listDepartments(
   companyId: string,
-  opts: {
-    search?: string;
-    activeOnly?: boolean;
-    pagination?: { skip?: number; take?: number };
-  },
+  query: Record<string, unknown>,
 ) {
-  const orFilter = buildSearchFilter(opts.search, "name", "code");
-  const where: Prisma.departmentsWhereInput = {
-    companyId: companyId,
-    deletedAt: null,
-    ...(opts.activeOnly ? { isActive: true } : {}),
-    ...(orFilter ? { OR: orFilter } : {}),
-  };
-
-  const rows = await prisma.departments.findMany({
-    ...(opts.pagination ?? {}),
-    where,
-    orderBy: { name: "asc" },
-  });
+  const { rows } = await executeQuery(departmentsQueryConfig, companyId, query);
   return rows;
 }
 
@@ -41,20 +25,11 @@ export async function createDepartment(
   data: CreateDepartmentInput,
 ) {
   await assertUserInCompany(data.headUserId, companyId, "Department head");
-  const code = await codeGenerationService.next(companyId, "DEPARTMENT");
+  const code = await generateNextCode(companyId, "DEPARTMENT");
 
-  const created = await prisma.departments.create({
-    data: {
-      id: crypto.randomUUID(),
-      companyId: companyId,
-      code,
-      name: data.name,
-      headUserId: data.headUserId,
-      isActive: data.isActive,
-    },
+  return prisma.departments.create({
+    data: { id: crypto.randomUUID(), companyId, code, ...data },
   });
-
-  return created;
 }
 
 export async function updateDepartment(
@@ -63,29 +38,16 @@ export async function updateDepartment(
   data: UpdateDepartmentInput,
 ) {
   await assertUserInCompany(data.headUserId, companyId, "Department head");
-
   await findTenantRecordOrThrow("departments", id, companyId, "Department");
 
-  const updated = await prisma.departments.update({
+  return prisma.departments.update({
     where: { id },
-    data: {
-      ...(data.name !== undefined ? { name: data.name } : {}),
-      ...(data.headUserId !== undefined ? { headUserId: data.headUserId } : {}),
-      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-      updatedAt: new Date(),
-    },
+    data: { ...data, updatedAt: new Date() },
   });
-
-  return updated;
 }
 
 export async function deleteDepartment(companyId: string, id: string) {
-  await findTenantRecordOrThrow("departments", id, companyId, "Department");
-
-  const deleted = await prisma.departments.update({
-    where: { id },
-    data: { deletedAt: new Date(), isActive: false, updatedAt: new Date() },
+  return softDeleteTenantRecord("departments", id, companyId, "Department", {
+    extraData: { updatedAt: new Date() },
   });
-
-  return deleted;
 }

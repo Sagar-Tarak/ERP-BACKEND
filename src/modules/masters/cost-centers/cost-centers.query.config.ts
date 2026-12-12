@@ -1,4 +1,5 @@
-import { defineQueryConfig } from "../../../shared/db/query-engine";
+import { activeOnlyAlias, defineQueryConfig } from "../../../shared/db/query-engine";
+
 export const costCentersQueryConfig = defineQueryConfig({
   model: "costCenters",
   softDelete: true,
@@ -6,6 +7,8 @@ export const costCentersQueryConfig = defineQueryConfig({
   columns: [
     { field: "name", type: "string", searchable: true, sortable: true },
     { field: "code", type: "string", searchable: true, sortable: true },
-    { field: "isActive", type: "boolean", filterable: true },
+    { field: "departmentId", type: "string", filterable: true },
+    { field: "isActive", type: "boolean", filterable: true, sortable: true },
   ],
+  queryAliases: activeOnlyAlias,
 });

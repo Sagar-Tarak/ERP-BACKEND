@@ -1,3 +1,4 @@
+import { idParamSchema } from "../../shared/validation/common.schemas";
 import { Router } from "express";
 import { auditMutations } from "../../middleware/audit";
 import { z } from "zod";
@@ -37,21 +38,21 @@ router.post(
 );
 router.put(
   "/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requireSuperAdmin,
   validateBody(schema.updateCompanySchema),
   controller.updateById,
 );
 router.patch(
   "/:id/status",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requireSuperAdmin,
   validateBody(schema.updateCompanyStatusSchema),
   controller.setStatus,
 );
 router.post(
   "/:id/invitations",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requireSuperAdmin,
   validateBody(schema.createInvitationSchema),
   controller.inviteAsSuperAdmin,
@@ -122,7 +123,7 @@ router.post(
 );
 router.delete(
   "/invitations/:id",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requireCompany,
   requirePermission("members:manage"),
   controller.revokeInvitation,
@@ -132,13 +133,13 @@ router.delete(
 router.get(
   "/:id",
   validateQuery(listQuerySchema),
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requireSuperAdmin,
   controller.getById,
 );
 router.post(
   "/:id/users",
-  validateParams(z.object({ id: z.string().trim().min(1) })),
+  validateParams(idParamSchema),
   requireSuperAdmin,
   validateBody(schema.createCompanyUserSchema),
   controller.createUserAsSuperAdmin,

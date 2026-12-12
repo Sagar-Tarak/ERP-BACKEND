@@ -1,12 +1,13 @@
 import { prisma } from "../../../db/prisma";
-import type { Prisma, accountGroups } from "../../../generated/prisma/client";
-import { buildSearchFilter } from "../../../shared/db/query-helpers";
+import { executeQuery } from "../../../shared/db/query-engine";
 import {
   assertBelongsToCompany,
   findTenantRecordOrThrow,
+  softDeleteTenantRecord,
 } from "../../../shared/db/tenant-guard";
 import { AppError } from "../../../shared/http/errors";
-import { codeGenerationService } from "../../../shared/services/code-generation.service";
+import { generateNextCode } from "../../../shared/engines/code-generator";
+import { accountGroupsQueryConfig } from "./account-groups.query.config";
 import type {
   CreateAccountGroupInput,
   UpdateAccountGroupInput,
@@ -14,29 +15,9 @@ import type {
 
 export async function listAccountGroups(
   companyId: string,
-  opts: {
-    search?: string;
-    activeOnly?: boolean;
-    nature?: "asset" | "liability" | "equity" | "income" | "expense";
-    parentId?: string;
-    pagination?: { skip?: number; take?: number };
-  },
+  query: Record<string, unknown>,
 ) {
-  const orFilter = buildSearchFilter(opts.search, "name", "code");
-  const where: Prisma.accountGroupsWhereInput = {
-    companyId: companyId,
-    deletedAt: null,
-    ...(opts.activeOnly ? { isActive: true } : {}),
-    ...(opts.nature ? { nature: opts.nature } : {}),
-    ...(opts.parentId ? { parentId: opts.parentId } : {}),
-    ...(orFilter ? { OR: orFilter } : {}),
-  };
-
-  const rows = await prisma.accountGroups.findMany({
-    ...(opts.pagination ?? {}),
-    where,
-    orderBy: [{ code: "asc" }, { name: "asc" }],
-  });
+  const { rows } = await executeQuery(accountGroupsQueryConfig, companyId, query);
   return rows;
 }
 
@@ -52,15 +33,15 @@ export async function createAccountGroup(
     "Parent account group",
   );
 
-  const created = await prisma.$transaction(async (tx) => {
-    const code = await codeGenerationService.next(companyId, "ACCOUNT_GROUP", {
+  return prisma.$transaction(async (tx) => {
+    const code = await generateNextCode(companyId, "ACCOUNT_GROUP", {
       executor: tx,
     });
 
     return tx.accountGroups.create({
       data: {
         id: crypto.randomUUID(),
-        companyId: companyId,
+        companyId,
         code,
         name: data.name,
         nature: data.nature,
@@ -71,8 +52,6 @@ export async function createAccountGroup(
       },
     });
   });
-
-  return created;
 }
 
 export async function updateAccountGroup(
@@ -83,51 +62,26 @@ export async function updateAccountGroup(
   if (data.parentId === id) {
     throw AppError.badRequest("An account group cannot be its own parent");
   }
-
   await assertBelongsToCompany(
     "accountGroups",
     data.parentId,
     companyId,
     "Parent account group",
   );
+  await findTenantRecordOrThrow("accountGroups", id, companyId, "Account group");
 
-  await findTenantRecordOrThrow(
+  return prisma.accountGroups.update({
+    where: { id },
+    data: { ...data, updatedAt: new Date() },
+  });
+}
+
+export async function deleteAccountGroup(companyId: string, id: string) {
+  return softDeleteTenantRecord(
     "accountGroups",
     id,
     companyId,
     "Account group",
+    { extraData: { updatedAt: new Date() } },
   );
-
-  const updated = await prisma.accountGroups.update({
-    where: { id },
-    data: {
-      ...(data.name !== undefined ? { name: data.name } : {}),
-      ...(data.parentId !== undefined ? { parentId: data.parentId } : {}),
-      ...(data.description !== undefined
-        ? { description: data.description }
-        : {}),
-      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-      updatedAt: new Date(),
-    },
-  });
-
-  return updated;
-}
-
-export async function deleteAccountGroup(companyId: string, id: string) {
-  const existing = await prisma.accountGroups.findFirst({
-    where: { id, companyId: companyId, deletedAt: null },
-  });
-
-  if (!existing) throw AppError.notFound("Account group not found");
-  if (existing.isSystem) {
-    throw AppError.badRequest("System account groups cannot be deleted");
-  }
-
-  const deleted = await prisma.accountGroups.update({
-    where: { id },
-    data: { deletedAt: new Date(), isActive: false, updatedAt: new Date() },
-  });
-
-  return deleted;
 }
