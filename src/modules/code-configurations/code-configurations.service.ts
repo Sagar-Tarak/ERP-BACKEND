@@ -1,4 +1,5 @@
 import { prisma } from "../../db/prisma";
+import { runInTransaction } from "../../db/after-commit";
 import type { codeConfigurations } from "../../generated/prisma/client";
 import {
   DEFAULT_CODE_CONFIGS,
@@ -228,7 +229,7 @@ export async function bulkUpsertCodeConfigurations(
   data: BulkCodeConfigInput,
 ) {
   const fiscalYearStart = await getCompanyFiscalYearStart(companyId);
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     const results = [];
     for (const { module, ...configData } of data.items) {
       const { record } = await upsertCodeConfiguration(

@@ -27,7 +27,7 @@ export async function updatePlan(req: Request, res: Response) {
   const data = req.body;
 
   const updated = await service.updatePlan(
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     data,
   );
   await service.recordAuditLog({
@@ -43,7 +43,7 @@ export async function updatePlan(req: Request, res: Response) {
 export async function deletePlan(req: Request, res: Response) {
   const user = res.locals.user;
   const deleted = await service.deletePlan(
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   await service.recordAuditLog({
     userId: user.id,
@@ -90,14 +90,14 @@ export async function createFeature(req: Request, res: Response) {
 
 export async function listCompanyOverrides(req: Request, res: Response) {
   const data = await service.listCompanyOverrides(
-    String(res.locals.validatedParams?.companyId),
+    res.locals.validatedParams.companyId,
   );
   ok(res, data);
 }
 
 export async function upsertCompanyOverride(req: Request, res: Response) {
   const user = res.locals.user;
-  const companyId = String(res.locals.validatedParams?.companyId);
+  const companyId = res.locals.validatedParams.companyId;
   const data = req.body;
 
   const override = await service.upsertCompanyOverride(

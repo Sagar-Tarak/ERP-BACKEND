@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { prisma } from "../../db/prisma";
 import type { companyAccountingSettings } from "../../generated/prisma/client";
-import { assertBelongsToCompany } from "../../shared/db/tenant-guard";
+import {
+  assertBelongsToCompany,
+  type TenantModel,
+} from "../../shared/db/tenant-guard";
 import type { DbExecutor } from "../../shared/engines/code-generator";
 import { AppError } from "../../shared/http/errors";
 
@@ -250,103 +253,46 @@ export async function getAccountingSettings(companyId: string) {
   return settings;
 }
 
+const ACCOUNT_SETTINGS_CHECKS: Array<
+  [keyof UpdateAccountingSettingsInput, TenantModel, string]
+> = [
+  ["defaultPayableAccountId", "ledgerAccounts", "Default payable account"],
+  ["defaultPurchaseAccountId", "ledgerAccounts", "Default purchase account"],
+  [
+    "defaultPurchaseReturnAccountId",
+    "ledgerAccounts",
+    "Default purchase return account",
+  ],
+  ["defaultInputTaxAccountId", "ledgerAccounts", "Default input tax account"],
+  ["defaultCashAccountId", "ledgerAccounts", "Default cash account"],
+  ["defaultBankAccountId", "bankAccounts", "Default bank account"],
+  ["retainedEarningsAccountId", "ledgerAccounts", "Retained earnings account"],
+  ["roundOffAccountId", "ledgerAccounts", "Round-off account"],
+];
+
 export async function updateAccountingSettings(
   companyId: string,
   userId: string,
   data: UpdateAccountingSettingsInput,
 ) {
-  await Promise.all([
-    assertBelongsToCompany(
-      "ledgerAccounts",
-      data.defaultPayableAccountId,
-      companyId,
-      "Default payable account",
+  await Promise.all(
+    ACCOUNT_SETTINGS_CHECKS.map(([field, model, label]) =>
+      assertBelongsToCompany(model, data[field], companyId, label),
     ),
-    assertBelongsToCompany(
-      "ledgerAccounts",
-      data.defaultPurchaseAccountId,
-      companyId,
-      "Default purchase account",
-    ),
-    assertBelongsToCompany(
-      "ledgerAccounts",
-      data.defaultPurchaseReturnAccountId,
-      companyId,
-      "Default purchase return account",
-    ),
-    assertBelongsToCompany(
-      "ledgerAccounts",
-      data.defaultInputTaxAccountId,
-      companyId,
-      "Default input tax account",
-    ),
-    assertBelongsToCompany(
-      "ledgerAccounts",
-      data.defaultCashAccountId,
-      companyId,
-      "Default cash account",
-    ),
-    assertBelongsToCompany(
-      "bankAccounts",
-      data.defaultBankAccountId,
-      companyId,
-      "Default bank account",
-    ),
-    assertBelongsToCompany(
-      "ledgerAccounts",
-      data.retainedEarningsAccountId,
-      companyId,
-      "Retained earnings account",
-    ),
-    assertBelongsToCompany(
-      "ledgerAccounts",
-      data.roundOffAccountId,
-      companyId,
-      "Round-off account",
-    ),
-  ]);
+  );
 
-  const patch = {
-    ...(data.defaultPayableAccountId !== undefined
-      ? { defaultPayableAccountId: data.defaultPayableAccountId }
-      : {}),
-    ...(data.defaultPurchaseAccountId !== undefined
-      ? { defaultPurchaseAccountId: data.defaultPurchaseAccountId }
-      : {}),
-    ...(data.defaultPurchaseReturnAccountId !== undefined
-      ? { defaultPurchaseReturnAccountId: data.defaultPurchaseReturnAccountId }
-      : {}),
-    ...(data.defaultInputTaxAccountId !== undefined
-      ? { defaultInputTaxAccountId: data.defaultInputTaxAccountId }
-      : {}),
-    ...(data.defaultCashAccountId !== undefined
-      ? { defaultCashAccountId: data.defaultCashAccountId }
-      : {}),
-    ...(data.defaultBankAccountId !== undefined
-      ? { defaultBankAccountId: data.defaultBankAccountId }
-      : {}),
-    ...(data.retainedEarningsAccountId !== undefined
-      ? { retainedEarningsAccountId: data.retainedEarningsAccountId }
-      : {}),
-    ...(data.roundOffAccountId !== undefined
-      ? { roundOffAccountId: data.roundOffAccountId }
-      : {}),
-  };
-
-  const result = await prisma.companyAccountingSettings.upsert({
-    where: { companyId: companyId },
+  return prisma.companyAccountingSettings.upsert({
+    where: { companyId },
     update: {
-      ...patch,
+      ...data,
       updatedBy: userId,
       updatedAt: new Date(),
     },
     create: {
       id: crypto.randomUUID(),
-      companyId: companyId,
-      ...patch,
+      companyId,
+      ...data,
       updatedBy: userId,
     },
   });
-
-  return result;
 }

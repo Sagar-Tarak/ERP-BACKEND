@@ -9,6 +9,8 @@ export interface RequestContext {
   companyId?: string;
   companyRole?: CompanyRole;
   timezone: string;
+  ipAddress?: string;
+  userAgent?: string;
 }
 
 const DEFAULT_TIMEZONE = "Asia/Kolkata";
@@ -19,7 +21,18 @@ export const requestContextMiddleware: RequestHandler = (req, _res, next) => {
     typeof req.headers["x-request-id"] === "string"
       ? req.headers["x-request-id"]
       : crypto.randomUUID();
-  storage.run({ requestId, timezone: DEFAULT_TIMEZONE }, next);
+  storage.run(
+    {
+      requestId,
+      timezone: DEFAULT_TIMEZONE,
+      ipAddress: req.ip,
+      userAgent:
+        typeof req.headers["user-agent"] === "string"
+          ? req.headers["user-agent"]
+          : undefined,
+    },
+    next,
+  );
 };
 
 export function getRequestContext(): RequestContext {

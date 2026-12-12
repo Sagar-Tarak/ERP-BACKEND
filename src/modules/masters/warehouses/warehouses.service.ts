@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { runInTransaction } from "../../../db/after-commit";
 import { executeQuery } from "../../../shared/db/query-engine";
 import {
   clearDefaultFlag,
@@ -32,7 +33,7 @@ export async function createWarehouse(
   companyId: string,
   data: CreateWarehouseInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     const code = await generateNextCode(companyId, "WAREHOUSE", {
       executor: tx,
     });
@@ -54,7 +55,7 @@ export async function updateWarehouse(
   id: string,
   data: UpdateWarehouseInput,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     await findTenantRecordOrThrow("warehouses", id, companyId, "Warehouse", tx);
     if (data.isDefault) await clearDefaultFlag("warehouses", companyId, tx);
 

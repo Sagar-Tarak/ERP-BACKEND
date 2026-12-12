@@ -3,17 +3,11 @@ import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../lib/auth";
 import { prisma } from "../db/prisma";
 import { env } from "../config/env";
+import { ROLE_PERMISSIONS, type CompanyRole } from "../config/permissions";
 import { fail } from "../shared/http/response";
 import { setRequestContextValues } from "../shared/context/request-context";
 
-export type CompanyRole =
-  | "owner"
-  | "admin"
-  | "purchase_manager"
-  | "purchase_officer"
-  | "store_keeper"
-  | "accounts"
-  | "viewer";
+export { ROLE_PERMISSIONS, type CompanyRole };
 
 /**
  * Verifies the better-auth session and attaches `res.locals.user` & `res.locals.session`.
@@ -124,150 +118,6 @@ export function requireSuperAdmin(
   }
   next();
 }
-
-export const ROLE_PERMISSIONS: Record<CompanyRole, string[]> = {
-  owner: [
-    "company:read",
-    "company:update",
-    "members:manage",
-    "accounting:update",
-    "masters:inventory:write",
-    "masters:inventory:delete",
-    "masters:finance:write",
-    "masters:finance:delete",
-    "masters:accounts:write",
-    "masters:warehouse:write",
-    "masters:read",
-    "masters:create",
-    "masters:update",
-    "masters:delete",
-    "code_config:read",
-    "code_config:update",
-    "pr:read",
-    "pr:create",
-    "pr:update",
-    "rfq:read",
-    "rfq:create",
-    "rfq:update",
-    "po:read",
-    "po:create",
-    "po:update",
-    "po:approve",
-    "grn:read",
-    "grn:create",
-    "grn:update",
-    "invoices:read",
-    "invoices:create",
-    "payments:read",
-    "payments:create",
-  ],
-  admin: [
-    "company:read",
-    "company:update",
-    "members:manage",
-    "accounting:update",
-    "masters:inventory:write",
-    "masters:inventory:delete",
-    "masters:finance:write",
-    "masters:finance:delete",
-    "masters:accounts:write",
-    "masters:warehouse:write",
-    "masters:read",
-    "masters:create",
-    "masters:update",
-    "masters:delete",
-    "code_config:read",
-    "code_config:update",
-    "pr:read",
-    "pr:create",
-    "pr:update",
-    "rfq:read",
-    "rfq:create",
-    "rfq:update",
-    "po:read",
-    "po:create",
-    "po:update",
-    "po:approve",
-    "grn:read",
-    "grn:create",
-    "grn:update",
-    "invoices:read",
-    "invoices:create",
-    "payments:read",
-    "payments:create",
-  ],
-  purchase_manager: [
-    "company:read",
-    "code_config:read",
-    "masters:inventory:write",
-    "masters:inventory:delete",
-    "masters:finance:write",
-    "masters:warehouse:write",
-    "masters:read",
-    "masters:create",
-    "masters:update",
-    "pr:read",
-    "pr:create",
-    "pr:update",
-    "rfq:read",
-    "rfq:create",
-    "rfq:update",
-    "po:read",
-    "po:create",
-    "po:update",
-    "po:approve",
-  ],
-  purchase_officer: [
-    "company:read",
-    "code_config:read",
-    "masters:inventory:write",
-    "masters:read",
-    "pr:read",
-    "pr:create",
-    "pr:update",
-    "rfq:read",
-    "rfq:create",
-    "rfq:update",
-    "po:read",
-    "po:create",
-  ],
-  store_keeper: [
-    "company:read",
-    "code_config:read",
-    "masters:read",
-    "masters:warehouse:write",
-    "po:read",
-    "grn:read",
-    "grn:create",
-    "grn:update",
-  ],
-  accounts: [
-    "company:read",
-    "code_config:read",
-    "masters:read",
-    "accounting:update",
-    "masters:finance:write",
-    "masters:finance:delete",
-    "masters:accounts:write",
-    "po:read",
-    "grn:read",
-    "invoices:read",
-    "invoices:create",
-    "payments:read",
-    "payments:create",
-  ],
-  viewer: [
-    "company:read",
-    "code_config:read",
-    "masters:read",
-    "pr:read",
-    "rfq:read",
-    "po:read",
-    "grn:read",
-    "invoices:read",
-    "payments:read",
-  ],
-};
 
 export function requirePermission(permission: string) {
   return (_req: Request, res: Response, next: NextFunction) => {

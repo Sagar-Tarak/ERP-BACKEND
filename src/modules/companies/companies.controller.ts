@@ -42,7 +42,7 @@ export async function updateById(req: Request, res: Response) {
   const data = req.body;
 
   const updated = await service.updateCompany(
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     data,
   );
   ok(res, updated);
@@ -52,7 +52,7 @@ export async function setStatus(req: Request, res: Response) {
   const data = req.body;
 
   const updated = await service.setCompanyStatus(
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     data.isActive,
   );
   ok(res, updated);
@@ -63,7 +63,7 @@ export async function inviteAsSuperAdmin(req: Request, res: Response) {
   const data = req.body;
 
   const invite = await service.createInvitation(
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     user.id,
     data,
   );
@@ -100,7 +100,7 @@ export async function updateMember(req: Request, res: Response) {
 
   const updated = await service.updateMember(
     companyId,
-    String(res.locals.validatedParams?.memberId),
+    res.locals.validatedParams.memberId,
     data,
   );
   ok(res, updated);
@@ -128,7 +128,7 @@ export async function revokeInvitation(req: Request, res: Response) {
   const companyId = res.locals.companyId;
   const updated = await service.revokeInvitation(
     companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, updated);
 }
@@ -136,7 +136,7 @@ export async function revokeInvitation(req: Request, res: Response) {
 export async function acceptInvitation(req: Request, res: Response) {
   const user = res.locals.user;
   const member = await service.acceptInvitation(
-    String(res.locals.validatedParams?.token),
+    res.locals.validatedParams.token,
     user,
   );
   ok(res, member);
@@ -165,7 +165,7 @@ export async function updateCompanyAccountingSettings(
 
 export async function getById(req: Request, res: Response) {
   const details = await service.getCompanyDetails(
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, details);
 }
@@ -175,7 +175,7 @@ export async function createUserAsSuperAdmin(req: Request, res: Response) {
   const data = req.body;
 
   const member = await service.createCompanyUser(
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     user.id,
     data,
   );
@@ -186,8 +186,8 @@ export async function updateUserAsSuperAdmin(req: Request, res: Response) {
   const data = req.body;
 
   const updated = await service.updateMember(
-    String(res.locals.validatedParams?.id),
-    String(res.locals.validatedParams?.memberId),
+    res.locals.validatedParams.id,
+    res.locals.validatedParams.memberId,
     data,
   );
   ok(res, updated);

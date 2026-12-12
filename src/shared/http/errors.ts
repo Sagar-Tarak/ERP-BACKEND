@@ -43,60 +43,64 @@ export class AppError extends Error {
   }
 }
 
+const STATIC_PRISMA_ERRORS: Record<string, [number, string]> = {
+  P2001: [404, "The requested record could not be found"],
+  P2014: [409, "Operation violates a relation constraint"],
+  P2015: [404, "A related record could not be found"],
+  P2018: [404, "A required related record could not be found"],
+  P2024: [503, "Database connection timed out; please try again"],
+  P2025: [404, "Record not found"],
+  P2034: [409, "Concurrent update; retry the request"],
+};
+
 export function formatPrismaError(
   err: unknown,
 ): { status: number; message: string; data?: Record<string, unknown> } | null {
   if (!err || typeof err !== "object" || !("code" in err)) return null;
-  const error = err as { code?: string; meta?: Record<string, unknown> };
-  const field =
-    typeof error.meta?.field_name === "string"
-      ? error.meta.field_name
-      : undefined;
-  const target = Array.isArray(error.meta?.target)
-    ? error.meta.target.join(", ")
-    : String(error.meta?.target ?? "field");
-  const table: Record<string, [number, string]> = {
-    P2001: [404, "The requested record could not be found"],
-    P2014: [409, "Operation violates a relation constraint"],
-    P2015: [404, "A related record could not be found"],
-    P2018: [404, "A required related record could not be found"],
-    P2024: [503, "Database connection timed out; please try again"],
-    P2025: [404, "Record not found"],
-  };
-  if (error.code === "P2002")
-    return {
-      status: 409,
-      message: `A record with ${target} already exists`,
-      data: { fields: target.split(", ") },
-    };
-  if (error.code === "P2003")
-    return {
-      status: 409,
-      message: field
-        ? `Referenced record does not exist for ${field}`
-        : "Referenced record does not exist",
-      data: field ? { field } : undefined,
-    };
-  if (error.code === "P2000")
-    return {
-      status: 400,
-      message: `Value for ${target} is too long`,
-      data: { field: target },
-    };
-  if (error.code === "P2011")
-    return {
-      status: 400,
-      message: `Required field ${target} cannot be empty`,
-      data: { field: target },
-    };
-  const mapped = error.code ? table[error.code] : undefined;
-  return mapped ? { status: mapped[0], message: mapped[1] } : null;
+
+  const { code, meta } = err as { code?: string; meta?: Record<string, unknown> };
+  const field = typeof meta?.field_name === "string" ? meta.field_name : undefined;
+  const target = Array.isArray(meta?.target)
+    ? meta.target.join(", ")
+    : String(meta?.target ?? "field");
+
+  switch (code) {
+    case "P2002":
+    case "23505":
+      return {
+        status: 409,
+        message: `A record with ${target} already exists`,
+        data: { fields: target.split(", ") },
+      };
+    case "P2003":
+    case "23503":
+      return {
+        status: 409,
+        message: field
+          ? `Referenced record does not exist for ${field}`
+          : "Referenced record does not exist",
+        data: field ? { field } : undefined,
+      };
+    case "P2000":
+      return {
+        status: 400,
+        message: `Value for ${target} is too long`,
+        data: { field: target },
+      };
+    case "P2011":
+      return {
+        status: 400,
+        message: `Required field ${target} cannot be empty`,
+        data: { field: target },
+      };
+    default: {
+      const mapped = code ? STATIC_PRISMA_ERRORS[code] : undefined;
+      return mapped ? { status: mapped[0], message: mapped[1] } : null;
+    }
+  }
 }
 
-/**
- * Global Express 5 error handler.
- * Express 5 automatically forwards rejected async route promises here.
- */
+/** Express 5 global error handler (receives rejected async route promises automatically). */
 export function errorHandler(
   err: unknown,
   _req: Request,
@@ -108,44 +112,10 @@ export function errorHandler(
     return;
   }
 
-  // Handle Prisma and PostgreSQL constraint errors.
-  if (typeof err === "object" && err !== null && "code" in err) {
-    const formatted = formatPrismaError(err);
-    if (formatted) {
-      fail(res, formatted.status, formatted.message, undefined, formatted.data);
-      return;
-    }
-    const dbErr = err as {
-      code?: string;
-      detail?: string;
-      meta?: { target?: unknown };
-    };
-    if (dbErr.code === "P2034") {
-      fail(res, 409, "Concurrent update; retry the request");
-      return;
-    }
-    if (dbErr.code === "P2002" || dbErr.code === "23505") {
-      fail(
-        res,
-        409,
-        "Record already exists",
-        dbErr.meta?.target ?? dbErr.detail,
-      );
-      return;
-    }
-    if (dbErr.code === "P2003" || dbErr.code === "23503") {
-      fail(
-        res,
-        400,
-        "Referenced record does not exist",
-        dbErr.meta?.target ?? dbErr.detail,
-      );
-      return;
-    }
-    if (dbErr.code === "P2025") {
-      fail(res, 404, "Record not found");
-      return;
-    }
+  const formatted = formatPrismaError(err);
+  if (formatted) {
+    fail(res, formatted.status, formatted.message, undefined, formatted.data);
+    return;
   }
 
   logger.error({ err }, "Unhandled error");

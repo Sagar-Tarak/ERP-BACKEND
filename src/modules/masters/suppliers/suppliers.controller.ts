@@ -13,7 +13,7 @@ export async function list(_req: Request, res: Response) {
 export async function getById(_req: Request, res: Response) {
   const record = await service.getSupplierById(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, record);
 }
@@ -30,7 +30,7 @@ export async function create(req: Request, res: Response) {
 export async function update(req: Request, res: Response) {
   const record = await service.updateSupplier(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     req.body,
   );
   ok(res, record);
@@ -39,17 +39,17 @@ export async function update(req: Request, res: Response) {
 export async function remove(_req: Request, res: Response) {
   const record = await service.deleteSupplier(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, record);
 }
 
-// ─── Contacts ─────────────────────────────────────────────────────────────────
+
 
 export async function addContact(req: Request, res: Response) {
   const record = await service.addContact(
     res.locals.companyId,
-    String(res.locals.validatedParams?.supplierId),
+    res.locals.validatedParams.supplierId,
     req.body,
   );
   created(res, record);
@@ -58,18 +58,18 @@ export async function addContact(req: Request, res: Response) {
 export async function removeContact(_req: Request, res: Response) {
   const record = await service.removeContact(
     res.locals.companyId,
-    String(res.locals.validatedParams?.supplierId),
-    String(res.locals.validatedParams?.contactId),
+    res.locals.validatedParams.supplierId,
+    res.locals.validatedParams.contactId,
   );
   ok(res, record);
 }
 
-// ─── Addresses ────────────────────────────────────────────────────────────────
+
 
 export async function addAddress(req: Request, res: Response) {
   const record = await service.addAddress(
     res.locals.companyId,
-    String(res.locals.validatedParams?.supplierId),
+    res.locals.validatedParams.supplierId,
     req.body,
   );
   created(res, record);
@@ -78,18 +78,18 @@ export async function addAddress(req: Request, res: Response) {
 export async function removeAddress(_req: Request, res: Response) {
   const record = await service.removeAddress(
     res.locals.companyId,
-    String(res.locals.validatedParams?.supplierId),
-    String(res.locals.validatedParams?.addressId),
+    res.locals.validatedParams.supplierId,
+    res.locals.validatedParams.addressId,
   );
   ok(res, record);
 }
 
-// ─── Supplier Items ───────────────────────────────────────────────────────────
+
 
 export async function upsertItem(req: Request, res: Response) {
   const record = await service.upsertSupplierItem(
     res.locals.companyId,
-    String(res.locals.validatedParams?.supplierId),
+    res.locals.validatedParams.supplierId,
     req.body,
   );
   created(res, record);
@@ -98,8 +98,8 @@ export async function upsertItem(req: Request, res: Response) {
 export async function removeItem(_req: Request, res: Response) {
   const record = await service.removeSupplierItem(
     res.locals.companyId,
-    String(res.locals.validatedParams?.supplierId),
-    String(res.locals.validatedParams?.itemId),
+    res.locals.validatedParams.supplierId,
+    res.locals.validatedParams.itemId,
   );
   ok(res, record);
 }

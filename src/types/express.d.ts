@@ -10,7 +10,7 @@ declare global {
       companyRole: CompanyRole;
       validatedBody: Record<string, unknown>;
       validatedQuery: Record<string, unknown>;
-      validatedParams: Record<string, unknown>;
+      validatedParams: Record<string, string>;
     }
   }
 }

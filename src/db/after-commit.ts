@@ -50,6 +50,11 @@ export function deferUntilSettled(run: () => unknown): boolean {
 
 export function runInTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  options?: {
+    isolationLevel?: Prisma.TransactionIsolationLevel;
+    maxWait?: number;
+    timeout?: number;
+  },
 ): Promise<T> {
-  return withAfterCommit(() => prisma.$transaction(fn));
+  return withAfterCommit(() => prisma.$transaction(fn, options));
 }

@@ -18,7 +18,7 @@ export async function create(req: Request, res: Response) {
 export async function update(req: Request, res: Response) {
   const updated = await service.updateUom(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     req.body,
   );
   ok(res, updated);
@@ -27,7 +27,7 @@ export async function update(req: Request, res: Response) {
 export async function remove(_req: Request, res: Response) {
   const updated = await service.deactivateUom(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, updated);
 }
@@ -52,7 +52,7 @@ export async function upsertConversion(req: Request, res: Response) {
 export async function removeConversion(_req: Request, res: Response) {
   const deleted = await service.deleteUomConversion(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, deleted);
 }

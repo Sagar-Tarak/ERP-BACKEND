@@ -4,6 +4,7 @@ import { executeQuery } from "../../shared/db/query-engine";
 import { serializeRow, serializeRows } from "../../shared/db/serialize";
 import { AppError } from "../../shared/http/errors";
 import { afterCommit, runInTransaction } from "../../db/after-commit";
+import { getRequestContext } from "../../shared/context/request-context";
 import { auditLogsQueryConfig } from "./platform.query.config";
 import type {
   AssignSubscriptionInput,
@@ -13,7 +14,7 @@ import type {
   UpsertFeatureOverrideInput,
 } from "./platform.schema";
 
-// ─── Plans ────────────────────────────────────────────────────────────────────
+
 
 export async function listPlans() {
   const rows = await prisma.plans.findMany({
@@ -101,7 +102,7 @@ export async function deletePlan(id: string) {
   return serializeRow(deleted);
 }
 
-// ─── Subscriptions ────────────────────────────────────────────────────────────
+
 
 export async function listSubscriptions() {
   const rows = await prisma.subscriptions.findMany({
@@ -209,7 +210,7 @@ export async function assignSubscription(
   return result;
 }
 
-// ─── Features & Company Overrides ─────────────────────────────────────────────
+
 
 export async function listFeatures() {
   const rows = await prisma.features.findMany({
@@ -276,7 +277,7 @@ export async function upsertCompanyOverride(
   });
 }
 
-// ─── Audit Logs ───────────────────────────────────────────────────────────────
+
 
 export async function listAuditLogs(query: Record<string, unknown> = {}) {
   const { rows } = await executeQuery<{
@@ -328,15 +329,20 @@ export async function recordAuditLog(params: {
   recordId: string;
   oldValues?: unknown;
   newValues?: unknown;
+  metadata?: Record<string, unknown>;
 }) {
+  const ctx = getRequestContext();
   await prisma.auditLogs.create({
     data: {
       id: crypto.randomUUID(),
-      companyId: params.companyId ?? null,
-      userId: params.userId ?? null,
+      companyId: params.companyId ?? ctx.companyId ?? null,
+      userId: params.userId ?? ctx.userId ?? null,
       action: params.action,
       tableName: params.tableName,
       recordId: params.recordId,
+      ipAddress: ctx.ipAddress ?? null,
+      userAgent: ctx.userAgent ?? null,
+      metadata: { requestId: ctx.requestId, ...params.metadata },
       oldValues:
         params.oldValues === undefined || params.oldValues === null
           ? Prisma.JsonNull

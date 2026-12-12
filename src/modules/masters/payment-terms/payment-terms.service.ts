@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { runInTransaction } from "../../../db/after-commit";
 import { executeQuery } from "../../../shared/db/query-engine";
 import {
   assertUniqueInCompany,
@@ -33,7 +34,7 @@ export async function createPaymentTerm(
     `Payment term '${data.code}'`,
   );
 
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     if (data.isDefault) await clearDefaultFlag("paymentTerms", companyId, tx);
 
     return tx.paymentTerms.create({
@@ -58,7 +59,7 @@ export async function updatePaymentTerm(
     );
   }
 
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     await findTenantRecordOrThrow("paymentTerms", id, companyId, "Payment term", tx);
     if (data.isDefault) await clearDefaultFlag("paymentTerms", companyId, tx);
 

@@ -34,8 +34,8 @@ export function validateParams(schema: z.ZodTypeAny): RequestHandler {
       fail(res, 400, "Invalid path parameters", parsed.error.flatten());
       return;
     }
-    res.locals.validatedParams = parsed.data as Record<string, unknown>;
-    req.params = parsed.data as Record<string, string>;
+    res.locals.validatedParams = parsed.data as Record<string, string>;
+    req.params = res.locals.validatedParams;
     next();
   };
 }

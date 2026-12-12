@@ -36,6 +36,21 @@ model notifications {
   @@index([companyId, userId, isRead], map: "notifications_user_unread_idx")
 }
 
+model idempotencyKeys {
+  id          String   @id
+  companyId   String   @map("company_id")
+  purpose     String
+  key         String
+  requestHash String   @map("request_hash")
+  result      Json
+  createdBy   String?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@unique([companyId, purpose, key], map: "idempotency_keys_scope_uniq")
+  @@index([createdAt], map: "idempotency_keys_created_idx")
+  @@map("idempotency_keys")
+}
+
 enum attachment_entity_type {
   PR
   RFQ

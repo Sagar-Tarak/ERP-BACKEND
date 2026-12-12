@@ -1,5 +1,5 @@
 import { prisma } from "../../db/prisma";
-import { withAfterCommit } from "../../db/after-commit";
+import { runInTransaction } from "../../db/after-commit";
 import { AppError } from "../../shared/http/errors";
 import type { CreateInvitationInput } from "./companies.schema";
 
@@ -93,8 +93,7 @@ export async function acceptInvitation(
     throw AppError.forbidden("This invitation was sent to a different email");
   }
 
-  return withAfterCommit(() =>
-    prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
       const acceptedAt = new Date();
       const claimed = await tx.companyInvitations.updateMany({
         where: {
@@ -132,6 +131,5 @@ export async function acceptInvitation(
           updatedAt: new Date(),
         },
       });
-    }),
-  );
+    });
 }

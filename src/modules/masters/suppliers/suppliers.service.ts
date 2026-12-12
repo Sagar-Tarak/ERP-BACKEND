@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { runInTransaction } from "../../../db/after-commit";
 import { Prisma } from "../../../generated/prisma/client";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow, serializeRows } from "../../../shared/db/serialize";
@@ -70,7 +71,7 @@ export async function createSupplier(
   const supplierId = crypto.randomUUID();
   const { contacts, addresses, customFields, creditLimit, ...fields } = data;
 
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await runInTransaction(async (tx) => {
     const code = await generateNextCode(companyId, "SUPPLIER", {
       executor: tx,
     });

@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { runInTransaction } from "../../../db/after-commit";
 import { executeQuery } from "../../../shared/db/query-engine";
 import {
   assertBelongsToCompany,
@@ -33,7 +34,7 @@ export async function createAccountGroup(
     "Parent account group",
   );
 
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     const code = await generateNextCode(companyId, "ACCOUNT_GROUP", {
       executor: tx,
     });

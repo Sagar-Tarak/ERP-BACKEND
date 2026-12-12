@@ -1,9 +1,23 @@
-# Backend conventions
+# Purchase ERP Backend
 
-Use Bun, Express 5, Prisma 7, PostgreSQL, Better Auth, and Zod. Start at `src/server.ts`; routes are mounted in `src/app.ts`. Use `src/config/env.ts` for environment settings and `src/db/prisma.ts` for database access.
+Bun + Express 5 + Prisma 7 + PostgreSQL + Better Auth + Zod.
+Entry: `src/server.ts` -> `src/app.ts` -> `src/routes/api.routes.ts`.
 
-Modules use `.routes.ts`, `.controller.ts`, `.schema.ts`, and `.service.ts`. Routes validate bodies, queries, and params with shared middleware and authorize writes with named permissions. Controllers dispatch to services and return the shared HTTP response envelope. Services enforce company scope, soft deletes, and transaction boundaries. Prisma model and field names use camelCase with `@map` and `@@map` preserving PostgreSQL names. Keep response fields camelCase and preserve decimal strings where the API already returns them.
+## Project Skill (Read Before Writing Code)
 
-The `/health` endpoint probes PostgreSQL. Auth routes use rate limits and security headers. Tenant routes can use `requireFeature` for plan entitlements. Company and master route writes record audit events.
+Read `.claude/skills/purchase-backend-conventions/SKILL.md` before adding or refactoring any module, route, service, or database helper.
 
-Run `bun run typecheck`, `bun run db:status`, and `bun test` before shipping. Change database schema through `prisma/schema.prisma` and `bun run db:migrate:dev`; do not edit applied migrations.
+## Non-Negotiable Rules
+
+1. **Keep it flat and glanceable:** Use early returns, shallow nesting (max 2 levels), and data tables/maps instead of long `if/else` chains. No pass-through wrappers, no manual `mapX()` row mappers, no decorative banner comments.
+2. **Exact `Prisma.Decimal` only (no rounding):** Use `src/shared/utils/money.ts` (`toDecimal`, `sumDecimals`, `calculateLineAmounts`, `assertVoucherBalanced`). Never use JS `Number` for money or quantities, and never round amounts.
+3. **Reuse canonical shared helpers:**
+   - Env: `src/config/env.ts` (never read `process.env` elsewhere)
+   - DB & transactions: `runInTransaction` + `afterCommit` (`src/db/after-commit.ts`)
+   - Validation: `validateBody`, `validateQuery`, `validateParams`, `idParamSchema`, `paramsSchema` on routes (`src/shared/validation/`)
+   - Auth & features: `requireAuth`, `requireCompany`, `requirePermission`, `requireFeature`
+   - Tenant & fiscal guards: `src/shared/db/tenant-guard.ts`, `src/shared/db/fiscal-guard.ts`, `src/shared/db/idempotency.ts`
+   - Lists & serialization: `executeQuery` (`src/shared/db/query-engine.ts`) + `serializeRow`/`serializeRows` (`src/shared/db/serialize.ts`)
+   - Codes & dates: `generateNextCode`/`generateBatchCodes` (`src/shared/engines/code-generator.ts`) and `src/shared/utils/document-date.ts`
+4. **Prisma multi-file schema:** Edit `prisma/schema/*.prisma` (never edit applied files in `prisma/migrations/`). Keep models/fields `camelCase` with `@map` / `@@map` preserving `snake_case` Postgres names.
+5. **Verification gate:** Run `./node_modules/.bin/tsc --noEmit`, `./node_modules/.bin/prisma validate`, and `bun test` before finishing any change.

@@ -18,7 +18,7 @@ export async function createRate(req: Request, res: Response) {
 export async function updateRate(req: Request, res: Response) {
   const updated = await service.updateTaxRate(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     req.body,
   );
   ok(res, updated);
@@ -27,7 +27,7 @@ export async function updateRate(req: Request, res: Response) {
 export async function removeRate(_req: Request, res: Response) {
   const deleted = await service.deleteTaxRate(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, deleted);
 }
@@ -45,7 +45,7 @@ export async function createGroup(req: Request, res: Response) {
 export async function removeGroup(_req: Request, res: Response) {
   const deleted = await service.deleteTaxGroup(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, deleted);
 }

@@ -38,33 +38,41 @@ export function defineQueryConfig<const T extends QueryConfig>(config: T): T {
   return config;
 }
 
-function parseValue(
-  column: QueryColumn,
-  value: string,
-): string | number | boolean | Date {
-  if (column.type === "number") {
+const VALUE_PARSERS: Record<
+  QueryColumnType,
+  (column: QueryColumn, value: string) => string | number | boolean | Date
+> = {
+  string: (_column, value) => value,
+  number: (column, value) => {
     const parsed = Number(value);
-    if (!Number.isFinite(parsed))
+    if (!Number.isFinite(parsed)) {
       throw AppError.badRequest(`Invalid ${column.field}`);
+    }
     return parsed;
-  }
-  if (column.type === "boolean") {
-    if (value !== "true" && value !== "false")
+  },
+  boolean: (column, value) => {
+    if (value !== "true" && value !== "false") {
       throw AppError.badRequest(`Invalid ${column.field}`);
+    }
     return value === "true";
-  }
-  if (column.type === "enum") {
-    if (!column.enumValues?.includes(value))
+  },
+  enum: (column, value) => {
+    if (!column.enumValues?.includes(value)) {
       throw AppError.badRequest(`Invalid ${column.field}`);
+    }
     return value;
-  }
-  if (column.type === "date") {
+  },
+  date: (column, value) => {
     const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime()))
+    if (Number.isNaN(parsed.getTime())) {
       throw AppError.badRequest(`Invalid ${column.field}`);
+    }
     return parsed;
-  }
-  return value;
+  },
+};
+
+function parseValue(column: QueryColumn, value: string) {
+  return VALUE_PARSERS[column.type](column, value);
 }
 
 export async function executeQuery<T extends Record<string, unknown> = Record<string, unknown>>(

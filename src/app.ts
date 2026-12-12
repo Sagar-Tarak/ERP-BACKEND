@@ -7,7 +7,8 @@ import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
 import { prisma } from "./db/prisma";
 import { auth } from "./lib/auth";
 import { httpLogger } from "./lib/logger";
-import { isSuperAdminEmail, ROLE_PERMISSIONS } from "./middleware/auth";
+import { isSuperAdminEmail } from "./middleware/auth";
+import { ROLE_PERMISSIONS } from "./config/permissions";
 import { errorHandler } from "./shared/http/errors";
 import { fail } from "./shared/http/response";
 import { requestContextMiddleware } from "./shared/context/request-context";
@@ -136,7 +137,7 @@ app.get("/", (_req, res) => {
 });
 
 app.use((_req, res) => {
-  res.status(404).json({ success: false, error: "Route not found" });
+  fail(res, 404, "Route not found");
 });
 
 app.use(errorHandler);

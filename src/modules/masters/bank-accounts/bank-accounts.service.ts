@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { runInTransaction } from "../../../db/after-commit";
 import { executeQuery } from "../../../shared/db/query-engine";
 import {
   assertBelongsToCompany,
@@ -42,7 +43,7 @@ export async function createBankAccount(
     "Ledger account",
   );
 
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     const code = await generateNextCode(companyId, "BANK_ACCOUNT", {
       executor: tx,
     });
@@ -72,7 +73,7 @@ export async function updateBankAccount(
     "Ledger account",
   );
 
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     await findTenantRecordOrThrow("bankAccounts", id, companyId, "Bank account", tx);
     if (data.isDefault) await clearDefaultFlag("bankAccounts", companyId, tx);
 

@@ -18,7 +18,7 @@ export async function create(req: Request, res: Response) {
 export async function update(req: Request, res: Response) {
   const record = await service.updateCategory(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     req.body,
   );
   ok(res, record);
@@ -27,7 +27,7 @@ export async function update(req: Request, res: Response) {
 export async function remove(_req: Request, res: Response) {
   const record = await service.deleteCategory(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, record);
 }

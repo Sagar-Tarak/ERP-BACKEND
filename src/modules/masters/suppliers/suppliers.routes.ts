@@ -1,20 +1,22 @@
-import { idParamSchema } from "../../../shared/validation/common.schemas";
 import { Router } from "express";
 import { auditMutations } from "../../../middleware/audit";
-import { z } from "zod";
-import {
-  validateBody,
-  validateParams,
-  validateQuery,
-  listQuerySchema,
-} from "../../../shared/validation/validate";
-import * as schema from "./suppliers.schema";
 import {
   requireAuth,
   requireCompany,
   requirePermission,
 } from "../../../middleware/auth";
+import {
+  idParamSchema,
+  paramsSchema,
+} from "../../../shared/validation/common.schemas";
+import {
+  listQuerySchema,
+  validateBody,
+  validateParams,
+  validateQuery,
+} from "../../../shared/validation/validate";
 import * as controller from "./suppliers.controller";
+import * as schema from "./suppliers.schema";
 
 const router = Router();
 router.use(
@@ -33,14 +35,10 @@ router.use(
 
 const canWrite = requirePermission("masters:inventory:write");
 const canDelete = requirePermission("masters:inventory:delete");
+const supplierParam = validateParams(paramsSchema("supplierId"));
 
 router.get("/", validateQuery(listQuerySchema), controller.list);
-router.get(
-  "/:id",
-  validateQuery(listQuerySchema),
-  validateParams(idParamSchema),
-  controller.getById,
-);
+router.get("/:id", validateParams(idParamSchema), controller.getById);
 router.post(
   "/",
   canWrite,
@@ -63,57 +61,42 @@ router.delete(
 
 router.post(
   "/:supplierId/contacts",
-  validateParams(z.object({ supplierId: z.string().trim().min(1) })),
+  supplierParam,
   canWrite,
   validateBody(schema.supplierContactSchema),
   controller.addContact,
 );
 router.delete(
   "/:supplierId/contacts/:contactId",
-  validateParams(
-    z.object({
-      supplierId: z.string().trim().min(1),
-      contactId: z.string().trim().min(1),
-    }),
-  ),
+  validateParams(paramsSchema("supplierId", "contactId")),
   canDelete,
   controller.removeContact,
 );
 
 router.post(
   "/:supplierId/addresses",
-  validateParams(z.object({ supplierId: z.string().trim().min(1) })),
+  supplierParam,
   canWrite,
   validateBody(schema.supplierAddressSchema),
   controller.addAddress,
 );
 router.delete(
   "/:supplierId/addresses/:addressId",
-  validateParams(
-    z.object({
-      supplierId: z.string().trim().min(1),
-      addressId: z.string().trim().min(1),
-    }),
-  ),
+  validateParams(paramsSchema("supplierId", "addressId")),
   canDelete,
   controller.removeAddress,
 );
 
 router.post(
   "/:supplierId/items",
-  validateParams(z.object({ supplierId: z.string().trim().min(1) })),
+  supplierParam,
   canWrite,
   validateBody(schema.upsertSupplierItemSchema),
   controller.upsertItem,
 );
 router.delete(
   "/:supplierId/items/:itemId",
-  validateParams(
-    z.object({
-      supplierId: z.string().trim().min(1),
-      itemId: z.string().trim().min(1),
-    }),
-  ),
+  validateParams(paramsSchema("supplierId", "itemId")),
   canDelete,
   controller.removeItem,
 );

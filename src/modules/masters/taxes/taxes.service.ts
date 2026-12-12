@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { runInTransaction } from "../../../db/after-commit";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow } from "../../../shared/db/serialize";
 import {
@@ -123,7 +124,7 @@ export async function createTaxGroup(
   );
 
   const groupId = crypto.randomUUID();
-  return prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
     const created = await tx.taxGroups.create({
       data: {
         id: groupId,

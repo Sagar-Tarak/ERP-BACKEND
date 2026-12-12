@@ -19,12 +19,7 @@ const router = Router();
 router.use(requireAuth, requireCompany, auditMutations("warehouses"));
 
 router.get("/", validateQuery(listQuerySchema), controller.list);
-router.get(
-  "/:id",
-  validateQuery(listQuerySchema),
-  validateParams(idParamSchema),
-  controller.getById,
-);
+router.get("/:id", validateParams(idParamSchema), controller.getById);
 router.post(
   "/",
   requirePermission("masters:warehouse:write"),

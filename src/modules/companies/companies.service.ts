@@ -1,4 +1,5 @@
 import { prisma } from "../../db/prisma";
+import { runInTransaction } from "../../db/after-commit";
 import type { companies } from "../../generated/prisma/client";
 import { AppError } from "../../shared/http/errors";
 import { seedDefaultAccountingSetup } from "./accounting-settings.service";
@@ -72,7 +73,7 @@ export async function createCompany(userId: string, data: CreateCompanyInput) {
   }
 
   const companyId = crypto.randomUUID();
-  const company = await prisma.$transaction(async (tx) => {
+  const company = await runInTransaction(async (tx) => {
     const created = await tx.companies.create({
       data: { id: companyId, ...data },
     });

@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { runInTransaction } from "../../../db/after-commit";
 import type { account_nature } from "../../../generated/prisma/client";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow } from "../../../shared/db/serialize";
@@ -47,7 +48,7 @@ export async function createLedger(
 ) {
   const group = await resolveGroupNature(companyId, data.groupId);
 
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await runInTransaction(async (tx) => {
     const code = await generateNextCode(companyId, "LEDGER", { executor: tx });
     return tx.ledgerAccounts.create({
       data: {

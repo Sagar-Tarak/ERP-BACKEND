@@ -22,7 +22,7 @@ export async function create(req: Request, res: Response) {
 export async function update(req: Request, res: Response) {
   const record = await service.updateBudget(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     req.body,
   );
   ok(res, record);

@@ -13,7 +13,7 @@ export async function list(_req: Request, res: Response) {
 export async function getById(_req: Request, res: Response) {
   const record = await service.getWarehouseById(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, record);
 }
@@ -26,7 +26,7 @@ export async function create(req: Request, res: Response) {
 export async function update(req: Request, res: Response) {
   const record = await service.updateWarehouse(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
     req.body,
   );
   ok(res, record);
@@ -35,7 +35,7 @@ export async function update(req: Request, res: Response) {
 export async function remove(_req: Request, res: Response) {
   const record = await service.deleteWarehouse(
     res.locals.companyId,
-    String(res.locals.validatedParams?.id),
+    res.locals.validatedParams.id,
   );
   ok(res, record);
 }

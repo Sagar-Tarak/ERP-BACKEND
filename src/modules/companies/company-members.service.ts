@@ -3,7 +3,7 @@ import { prisma } from "../../db/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../../shared/http/errors";
 import { recordAuditLog } from "../platform/platform.service";
-import { afterCommit, withAfterCommit } from "../../db/after-commit";
+import { afterCommit, runInTransaction } from "../../db/after-commit";
 import type { CreateCompanyUserInput, UpdateMemberInput } from "./companies.schema";
 
 export async function listMembers(
@@ -38,7 +38,7 @@ export async function updateMember(
   memberId: string,
   data: UpdateMemberInput,
 ) {
-  return prisma.$transaction(
+  return runInTransaction(
     async (tx) => {
       const target = await tx.companyUsers.findFirst({
         where: { id: memberId, companyId },
@@ -95,8 +95,7 @@ export async function createCompanyUser(
     }
   }
 
-  return withAfterCommit(() =>
-    prisma.$transaction(async (tx) => {
+  return runInTransaction(async (tx) => {
       const existingMember = await tx.companyUsers.findFirst({
         where: { companyId, userId: existingUser.id },
         select: { id: true },
@@ -133,6 +132,5 @@ export async function createCompanyUser(
         email: data.email,
         image: existingUser.image,
       };
-    }),
-  );
+    });
 }
