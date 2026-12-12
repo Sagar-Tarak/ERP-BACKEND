@@ -1,8 +1,10 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
-import { db } from "../../../db";
-import { costCenters, departments } from "../../../db/schema/masters";
+import { prisma } from "../../../db/prisma";
+import type { Prisma, costCenters } from "../../../generated/prisma/client";
 import { buildSearchFilter } from "../../../shared/db/query-helpers";
-import { assertBelongsToCompany } from "../../../shared/db/tenant-guard";
+import {
+  assertBelongsToCompany,
+  findTenantRecordOrThrow,
+} from "../../../shared/db/tenant-guard";
 import { codeGenerationService } from "../../../shared/services/code-generation.service";
 import { AppError } from "../../../shared/http/errors";
 import type {
@@ -12,55 +14,52 @@ import type {
 
 export async function listCostCenters(
   companyId: string,
-  opts: { search?: string; activeOnly?: boolean; departmentId?: string }
+  opts: {
+    search?: string;
+    activeOnly?: boolean;
+    departmentId?: string;
+    pagination?: { skip?: number; take?: number };
+  },
 ) {
-  const conditions = [
-    eq(costCenters.companyId, companyId),
-    isNull(costCenters.deletedAt),
-  ];
-  if (opts.activeOnly) {
-    conditions.push(eq(costCenters.isActive, true));
-  }
-  if (opts.departmentId) {
-    conditions.push(eq(costCenters.departmentId, opts.departmentId));
-  }
-  const searchFilter = buildSearchFilter(
-    opts.search,
-    costCenters.name,
-    costCenters.code
-  );
-  if (searchFilter) conditions.push(searchFilter);
+  const orFilter = buildSearchFilter(opts.search, "name", "code");
+  const where: Prisma.costCentersWhereInput = {
+    companyId: companyId,
+    deletedAt: null,
+    ...(opts.activeOnly ? { isActive: true } : {}),
+    ...(opts.departmentId ? { departmentId: opts.departmentId } : {}),
+    ...(orFilter ? { OR: orFilter } : {}),
+  };
 
-  return db
-    .select()
-    .from(costCenters)
-    .where(and(...conditions))
-    .orderBy(asc(costCenters.name));
+  const rows = await prisma.costCenters.findMany({
+    ...(opts.pagination ?? {}),
+    where,
+    orderBy: { name: "asc" },
+  });
+  return rows;
 }
 
 export async function createCostCenter(
   companyId: string,
-  data: CreateCostCenterInput
+  data: CreateCostCenterInput,
 ) {
   await assertBelongsToCompany(
-    departments,
+    "departments",
     data.departmentId,
     companyId,
-    "Department"
+    "Department",
   );
   const code = await codeGenerationService.next(companyId, "COST_CENTER");
 
-  const [created] = await db
-    .insert(costCenters)
-    .values({
+  const created = await prisma.costCenters.create({
+    data: {
       id: crypto.randomUUID(),
-      companyId,
+      companyId: companyId,
       code,
       name: data.name,
       departmentId: data.departmentId,
       isActive: data.isActive,
-    })
-    .returning();
+    },
+  });
 
   return created;
 }
@@ -68,44 +67,39 @@ export async function createCostCenter(
 export async function updateCostCenter(
   companyId: string,
   id: string,
-  data: UpdateCostCenterInput
+  data: UpdateCostCenterInput,
 ) {
   await assertBelongsToCompany(
-    departments,
+    "departments",
     data.departmentId,
     companyId,
-    "Department"
+    "Department",
   );
 
-  const [updated] = await db
-    .update(costCenters)
-    .set({ ...data, updatedAt: new Date() })
-    .where(
-      and(
-        eq(costCenters.id, id),
-        eq(costCenters.companyId, companyId),
-        isNull(costCenters.deletedAt)
-      )
-    )
-    .returning();
+  await findTenantRecordOrThrow("costCenters", id, companyId, "Cost center");
 
-  if (!updated) throw AppError.notFound("Cost center not found");
+  const updated = await prisma.costCenters.update({
+    where: { id },
+    data: {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.departmentId !== undefined
+        ? { departmentId: data.departmentId }
+        : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      updatedAt: new Date(),
+    },
+  });
+
   return updated;
 }
 
 export async function deleteCostCenter(companyId: string, id: string) {
-  const [deleted] = await db
-    .update(costCenters)
-    .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
-    .where(
-      and(
-        eq(costCenters.id, id),
-        eq(costCenters.companyId, companyId),
-        isNull(costCenters.deletedAt)
-      )
-    )
-    .returning();
+  await findTenantRecordOrThrow("costCenters", id, companyId, "Cost center");
 
-  if (!deleted) throw AppError.notFound("Cost center not found");
+  const deleted = await prisma.costCenters.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false, updatedAt: new Date() },
+  });
+
   return deleted;
 }

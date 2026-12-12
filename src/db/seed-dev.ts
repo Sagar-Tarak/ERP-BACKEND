@@ -7,20 +7,17 @@
  *
  * Run: bun run src/db/seed-dev.ts
  */
-import "dotenv/config";
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { db } from "./index";
-import { users } from "./schema/auth";
-import { companies, companyUsers } from "./schema/tenants";
+import { prisma } from "./prisma";
 import { auth } from "../lib/auth";
+import { env } from "../config/env";
 import { seedDefaultAccountingSetup } from "../modules/companies/accounting-settings.service";
 
 const COMPANY_DATA = {
   id: "cmp_apex_precision_01",
-  name: process.env.DEV_COMPANY_NAME ?? "Apex Precision Engineering Pvt. Ltd.",
-  slug: process.env.DEV_COMPANY_SLUG ?? "apex-precision",
-  email: process.env.DEV_COMPANY_EMAIL ?? "procurement@apexprecision.in",
+  name: env.DEV_COMPANY_NAME,
+  slug: env.DEV_COMPANY_SLUG,
+  email: env.DEV_COMPANY_EMAIL,
   phone: "+91 79 4002 8800",
   website: "https://apexprecision.in",
   addressLine1: "Plot 42, GIDC Industrial Estate",
@@ -37,27 +34,22 @@ const COMPANY_DATA = {
 };
 
 const ADMIN_USER = {
-  name: process.env.DEV_ADMIN_NAME ?? "Rajesh Sharma",
-  email: process.env.DEV_ADMIN_EMAIL ?? "rajesh@apexprecision.in",
-  password: process.env.DEV_ADMIN_PASSWORD ?? "ApexAdmin@2026",
+  name: env.DEV_ADMIN_NAME,
+  email: env.DEV_ADMIN_EMAIL,
+  password: env.DEV_ADMIN_PASSWORD,
 };
 
-async function cleanupPreviousPlaceholder() {
-  await db.delete(companies).where(eq(companies.id, "cmp_dev_acme_01"));
-  await db.delete(users).where(eq(users.email, "company.admin@acme.dev"));
-}
-
 async function main() {
-  await cleanupPreviousPlaceholder();
-
   // 1. Ensure Admin User exists via better-auth
-  let [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, ADMIN_USER.email))
-    .limit(1);
+  let user = await prisma.users.findUnique({
+    where: { email: ADMIN_USER.email },
+  });
 
   if (!user) {
+    if (!ADMIN_USER.password)
+      throw new Error(
+        "DEV_ADMIN_PASSWORD is required to create the development admin",
+      );
     const signUpRes = await auth.api.signUpEmail({
       body: {
         name: ADMIN_USER.name,
@@ -68,26 +60,27 @@ async function main() {
     if (!signUpRes?.user?.id) {
       throw new Error("Failed to create company admin user via better-auth");
     }
-    [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, signUpRes.user.id))
-      .limit(1);
+    user = await prisma.users.findUnique({
+      where: { id: signUpRes.user.id },
+    });
+    if (!user) {
+      throw new Error("Admin user was not found after signUpEmail");
+    }
     console.log(`Created admin user: ${ADMIN_USER.name} <${ADMIN_USER.email}>`);
   } else {
-    console.log(`Admin user already exists: ${ADMIN_USER.name} <${ADMIN_USER.email}>`);
+    console.log(
+      `Admin user already exists: ${ADMIN_USER.name} <${ADMIN_USER.email}>`,
+    );
   }
 
   // 2. Ensure Company exists
-  let [company] = await db
-    .select()
-    .from(companies)
-    .where(eq(companies.slug, COMPANY_DATA.slug))
-    .limit(1);
+  let company = await prisma.companies.findUnique({
+    where: { slug: COMPANY_DATA.slug },
+  });
 
   if (!company) {
-    company = await db.transaction(async (tx) => {
-      const [created] = await tx.insert(companies).values(COMPANY_DATA).returning();
+    company = await prisma.$transaction(async (tx) => {
+      const created = await tx.companies.create({ data: COMPANY_DATA });
       await seedDefaultAccountingSetup(created.id, user.id, tx);
       return created;
     });
@@ -97,24 +90,22 @@ async function main() {
   }
 
   // 3. Ensure user is linked to Company as owner
-  const [existingMembership] = await db
-    .select()
-    .from(companyUsers)
-    .where(
-      and(
-        eq(companyUsers.companyId, company.id),
-        eq(companyUsers.userId, user.id),
-      ),
-    )
-    .limit(1);
-
-  if (!existingMembership) {
-    await db.insert(companyUsers).values({
-      id: `cu_${crypto.randomUUID().slice(0, 12)}`,
+  const existingMembership = await prisma.companyUsers.findFirst({
+    where: {
       companyId: company.id,
       userId: user.id,
-      role: "owner",
-      isActive: true,
+    },
+  });
+
+  if (!existingMembership) {
+    await prisma.companyUsers.create({
+      data: {
+        id: `cu_${crypto.randomUUID().slice(0, 12)}`,
+        companyId: company.id,
+        userId: user.id,
+        role: "owner",
+        isActive: true,
+      },
     });
     console.log(`Linked ${ADMIN_USER.email} to ${company.name} as owner`);
   } else {
@@ -125,7 +116,7 @@ async function main() {
   console.log(`Company : ${company.name} (${company.id})`);
   console.log(`Admin   : ${ADMIN_USER.name}`);
   console.log(`Email   : ${ADMIN_USER.email}`);
-  console.log(`Password: ${ADMIN_USER.password}`);
+  console.log("Password: configured with DEV_ADMIN_PASSWORD");
   process.exit(0);
 }
 

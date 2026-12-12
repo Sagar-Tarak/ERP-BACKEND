@@ -1,0 +1,183 @@
+model approvalActions {
+  id                                     String                @id
+  instanceId                             String                @map("instance_id")
+  instanceStepId                         String                @map("instance_step_id")
+  actionType                             approval_action_type  @map("action_type")
+  actedBy                                String                @map("acted_by")
+  delegatedTo                            String?               @map("delegated_to")
+  comment                                String?
+  createdAt                              DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
+  usersApprovalActionsActedByTousers     users                 @relation("approval_actions_acted_byTousers", fields: [actedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_actions_acted_by_users_id_fkey")
+  usersApprovalActionsDelegatedToTousers users?                @relation("approval_actions_delegated_toTousers", fields: [delegatedTo], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_actions_delegated_to_users_id_fkey")
+  approvalInstances                      approvalInstances     @relation(fields: [instanceId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "approval_actions_instance_id_approval_instances_id_fkey")
+  approvalInstanceSteps                  approvalInstanceSteps @relation(fields: [instanceStepId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "approval_actions_poDRmqOS3m1C_fkey")
+
+  @@index([actedBy])
+  @@index([instanceId], map: "approval_actions_instance_idx")
+  @@index([instanceStepId], map: "approval_actions_step_idx")
+  @@map("approval_actions")
+}
+
+model approvalInstanceSteps {
+  id                    String                @id
+  instanceId            String                @map("instance_id")
+  templateStepId        String                @map("template_step_id")
+  stepNumber            Int                   @map("step_number")
+  status                approval_step_status  @default(pending)
+  startedAt             DateTime?             @map("started_at") @db.Timestamp(6)
+  completedAt           DateTime?             @map("completed_at") @db.Timestamp(6)
+  dueAt                 DateTime?             @map("due_at") @db.Timestamp(6)
+  escalatedAt           DateTime?             @map("escalated_at") @db.Timestamp(6)
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
+  approvalActions       approvalActions[]
+  approvalTemplateSteps approvalTemplateSteps @relation(fields: [templateStepId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_instance_steps_XGB14sEFvCqA_fkey")
+  approvalInstances     approvalInstances     @relation(fields: [instanceId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "approval_instance_steps_instance_id_approval_instances_id_fkey")
+
+  @@unique([instanceId, stepNumber], map: "approval_instance_steps_uniq")
+  @@index([instanceId], map: "approval_instance_steps_instance_idx")
+  @@map("approval_instance_steps")
+}
+
+model approvalInstances {
+  id                    String                   @id
+  companyId             String                   @map("company_id")
+  templateId            String                   @map("template_id")
+  documentType          approval_doc_type        @map("document_type")
+  documentId            String                   @map("document_id")
+  documentNumber        String                   @map("document_number")
+  status                approval_instance_status @default(pending)
+  currentStep           Int                      @default(1) @map("current_step")
+  totalSteps            Int                      @default(1) @map("total_steps")
+  submittedBy           String                   @map("submitted_by")
+  submittedAt           DateTime                 @default(now()) @map("submitted_at") @db.Timestamp(6)
+  completedAt           DateTime?                @map("completed_at") @db.Timestamp(6)
+  createdAt             DateTime                 @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime                 @default(now()) @map("updated_at") @db.Timestamp(6)
+  approvalActions       approvalActions[]
+  approvalInstanceSteps approvalInstanceSteps[]
+  companies             companies                @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "approval_instances_company_id_companies_id_fkey")
+  users                 users                    @relation(fields: [submittedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_instances_submitted_by_users_id_fkey")
+  approvalTemplates     approvalTemplates        @relation(fields: [templateId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_instances_template_id_approval_templates_id_fkey")
+  purchaseInvoices      purchaseInvoices[]
+  purchaseOrders        purchaseOrders[]
+  purchaseRequests      purchaseRequests[]
+  purchaseReturns       purchaseReturns[]
+  requestForQuotations  requestForQuotations[]
+
+  @@index([companyId], map: "approval_instances_company_idx")
+  @@index([documentType, documentId], map: "approval_instances_document_idx")
+  @@index([companyId, status], map: "approval_instances_status_idx")
+  @@map("approval_instances")
+}
+
+model approvalRules {
+  id                String            @id
+  companyId         String            @map("company_id")
+  name              String
+  documentType      approval_doc_type @map("document_type")
+  templateId        String            @map("template_id")
+  conditionField    String?           @map("condition_field")
+  conditionOperator String?           @map("condition_operator")
+  conditionValue    String?           @map("condition_value")
+  priority          Int               @default(0)
+  isActive          Boolean           @default(true) @map("is_active")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime          @default(now()) @map("updated_at") @db.Timestamp(6)
+  companies         companies         @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "approval_rules_company_id_companies_id_fkey")
+  approvalTemplates approvalTemplates @relation(fields: [templateId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_rules_template_id_approval_templates_id_fkey")
+
+  @@index([companyId, documentType], map: "approval_rules_company_type_idx")
+  @@index([companyId, documentType, priority], map: "approval_rules_priority_idx")
+  @@map("approval_rules")
+}
+
+model approvalStepApprovers {
+  id                    String                @id
+  stepId                String                @map("step_id")
+  approverType          approver_type         @map("approver_type")
+  userId                String?               @map("user_id")
+  role                  String?
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
+  approvalTemplateSteps approvalTemplateSteps @relation(fields: [stepId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "approval_step_approvers_step_id_approval_template_steps_id_fkey")
+  users                 users?                @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_step_approvers_user_id_users_id_fkey")
+
+  @@index([stepId], map: "approval_step_approvers_step_idx")
+  @@map("approval_step_approvers")
+}
+
+model approvalTemplateSteps {
+  id                    String                  @id
+  templateId            String                  @map("template_id")
+  stepNumber            Int                     @map("step_number")
+  name                  String
+  requireAll            Boolean                 @default(false) @map("require_all")
+  timeoutHours          Int?                    @map("timeout_hours")
+  escalateTo            String?                 @map("escalate_to")
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamp(6)
+  approvalInstanceSteps approvalInstanceSteps[]
+  approvalStepApprovers approvalStepApprovers[]
+  users                 users?                  @relation(fields: [escalateTo], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_template_steps_escalate_to_users_id_fkey")
+  approvalTemplates     approvalTemplates       @relation(fields: [templateId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "approval_template_steps_template_id_approval_templates_id_fkey")
+
+  @@unique([templateId, stepNumber], map: "approval_steps_template_num_uniq")
+  @@index([templateId], map: "approval_steps_template_idx")
+  @@map("approval_template_steps")
+}
+
+model approvalTemplates {
+  id                    String                  @id
+  companyId             String                  @map("company_id")
+  name                  String
+  documentType          approval_doc_type       @map("document_type")
+  description           String?
+  isActive              Boolean                 @default(true) @map("is_active")
+  createdBy             String                  @map("created_by")
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime                @default(now()) @map("updated_at") @db.Timestamp(6)
+  approvalInstances     approvalInstances[]
+  approvalRules         approvalRules[]
+  approvalTemplateSteps approvalTemplateSteps[]
+  companies             companies               @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "approval_templates_company_id_companies_id_fkey")
+  users                 users                   @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "approval_templates_created_by_users_id_fkey")
+
+  @@index([companyId], map: "approval_templates_company_idx")
+  @@index([companyId, documentType], map: "approval_templates_company_type_idx")
+  @@map("approval_templates")
+}
+
+enum approval_action_type {
+  approve
+  reject
+  delegate
+  comment
+  escalate
+}
+
+enum approval_doc_type {
+  PR
+  RFQ
+  PO
+  GRN
+  INV
+  RET
+}
+
+enum approval_instance_status {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+enum approval_step_status {
+  pending
+  in_progress
+  approved
+  rejected
+  skipped
+}
+
+enum approver_type {
+  user
+  role
+}

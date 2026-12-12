@@ -4,20 +4,14 @@ import {
   parsePagination,
 } from "../../../shared/db/pagination";
 import { created, ok, paginated } from "../../../shared/http/response";
-import { parseBody } from "../../../shared/validation/validate";
-import {
-  createSupplierSchema,
-  supplierAddressSchema,
-  supplierContactSchema,
-  updateSupplierSchema,
-  upsertSupplierItemSchema,
-} from "./suppliers.schema";
 import * as service from "./suppliers.service";
 
 export async function list(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const { page, limit, offset, search } = parsePagination(req.query);
-  const rawStatus = req.query.status;
+  const companyId = res.locals.companyId;
+  const { page, limit, offset, search, sortOrder } = parsePagination(
+    res.locals.validatedQuery,
+  );
+  const rawStatus = res.locals.validatedQuery.status;
   const status =
     rawStatus === "active" ||
     rawStatus === "inactive" ||
@@ -30,48 +24,47 @@ export async function list(req: Request, res: Response) {
     status,
     limit,
     offset,
+    sortOrder,
   });
 
   paginated(res, rows, buildPaginationMeta(total, page, limit));
 }
 
 export async function getById(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
+  const companyId = res.locals.companyId;
   const record = await service.getSupplierById(
     companyId,
-    String(req.params.id)
+    String(res.locals.validatedParams?.id),
   );
   ok(res, record);
 }
 
 export async function create(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const user = res.locals.user as { id: string };
-  const data = parseBody(createSupplierSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const user = res.locals.user;
+  const data = req.body;
 
   const record = await service.createSupplier(companyId, user.id, data);
   created(res, record);
 }
 
 export async function update(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const data = parseBody(updateSupplierSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const data = req.body;
 
   const record = await service.updateSupplier(
     companyId,
-    String(req.params.id),
-    data
+    String(res.locals.validatedParams?.id),
+    data,
   );
   ok(res, record);
 }
 
 export async function remove(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
+  const companyId = res.locals.companyId;
   const record = await service.deleteSupplier(
     companyId,
-    String(req.params.id)
+    String(res.locals.validatedParams?.id),
   );
   ok(res, record);
 }
@@ -79,24 +72,23 @@ export async function remove(req: Request, res: Response) {
 // ─── Contacts ─────────────────────────────────────────────────────────────────
 
 export async function addContact(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const data = parseBody(supplierContactSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const data = req.body;
 
   const record = await service.addContact(
     companyId,
-    String(req.params.supplierId),
-    data
+    String(res.locals.validatedParams?.supplierId),
+    data,
   );
   created(res, record);
 }
 
 export async function removeContact(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
+  const companyId = res.locals.companyId;
   const record = await service.removeContact(
     companyId,
-    String(req.params.supplierId),
-    String(req.params.contactId)
+    String(res.locals.validatedParams?.supplierId),
+    String(res.locals.validatedParams?.contactId),
   );
   ok(res, record);
 }
@@ -104,24 +96,23 @@ export async function removeContact(req: Request, res: Response) {
 // ─── Addresses ────────────────────────────────────────────────────────────────
 
 export async function addAddress(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const data = parseBody(supplierAddressSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const data = req.body;
 
   const record = await service.addAddress(
     companyId,
-    String(req.params.supplierId),
-    data
+    String(res.locals.validatedParams?.supplierId),
+    data,
   );
   created(res, record);
 }
 
 export async function removeAddress(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
+  const companyId = res.locals.companyId;
   const record = await service.removeAddress(
     companyId,
-    String(req.params.supplierId),
-    String(req.params.addressId)
+    String(res.locals.validatedParams?.supplierId),
+    String(res.locals.validatedParams?.addressId),
   );
   ok(res, record);
 }
@@ -129,24 +120,23 @@ export async function removeAddress(req: Request, res: Response) {
 // ─── Supplier Items ───────────────────────────────────────────────────────────
 
 export async function upsertItem(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const data = parseBody(upsertSupplierItemSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const data = req.body;
 
   const record = await service.upsertSupplierItem(
     companyId,
-    String(req.params.supplierId),
-    data
+    String(res.locals.validatedParams?.supplierId),
+    data,
   );
   created(res, record);
 }
 
 export async function removeItem(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
+  const companyId = res.locals.companyId;
   const record = await service.removeSupplierItem(
     companyId,
-    String(req.params.supplierId),
-    String(req.params.itemId)
+    String(res.locals.validatedParams?.supplierId),
+    String(res.locals.validatedParams?.itemId),
   );
   ok(res, record);
 }

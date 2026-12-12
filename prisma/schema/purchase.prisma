@@ -1,0 +1,647 @@
+model goodsReceiptNotes {
+  id                                      String             @id
+  companyId                               String             @map("company_id")
+  grnNumber                               String             @map("grn_number")
+  poId                                    String             @map("po_id")
+  supplierId                              String             @map("supplier_id")
+  warehouseId                             String             @map("warehouse_id")
+  receivedBy                              String             @map("received_by")
+  receivedDate                            DateTime           @default(now()) @map("received_date") @db.Timestamp(6)
+  supplierDeliveryNote                    String?            @map("supplier_delivery_note")
+  vehicleNumber                           String?            @map("vehicle_number")
+  status                                  grn_status         @default(draft)
+  notes                                   String?
+  updatedBy                               String?            @map("updated_by")
+  createdAt                               DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                               DateTime           @default(now()) @map("updated_at") @db.Timestamp(6)
+  companies                               companies          @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "goods_receipt_notes_company_id_companies_id_fkey")
+  purchaseOrders                          purchaseOrders     @relation(fields: [poId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_notes_po_id_purchase_orders_id_fkey")
+  usersGoodsReceiptNotesReceivedByTousers users              @relation("goods_receipt_notes_received_byTousers", fields: [receivedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_notes_received_by_users_id_fkey")
+  suppliers                               suppliers          @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_notes_supplier_id_suppliers_id_fkey")
+  usersGoodsReceiptNotesUpdatedByTousers  users?             @relation("goods_receipt_notes_updated_byTousers", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_notes_updated_by_users_id_fkey")
+  warehouses                              warehouses         @relation(fields: [warehouseId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_notes_warehouse_id_warehouses_id_fkey")
+  grnItems                                grnItems[]
+  purchaseInvoices                        purchaseInvoices[]
+  purchaseReturns                         purchaseReturns[]
+
+  @@unique([companyId, grnNumber], map: "grn_company_number_uniq")
+  @@index([companyId], map: "grn_company_idx")
+  @@index([companyId, supplierId], map: "grn_company_supplier_idx")
+  @@index([poId], map: "grn_po_idx")
+  @@index([companyId, receivedDate], map: "grn_received_date_idx")
+  @@map("goods_receipt_notes")
+}
+
+model grnItems {
+  id                   String                 @id
+  grnId                String                 @map("grn_id")
+  poItemId             String                 @map("po_item_id")
+  itemId               String?                @map("item_id")
+  orderedQuantity      Decimal                @map("ordered_quantity") @db.Decimal(15, 4)
+  receivedQuantity     Decimal                @map("received_quantity") @db.Decimal(15, 4)
+  acceptedQuantity     Decimal                @map("accepted_quantity") @db.Decimal(15, 4)
+  rejectedQuantity     Decimal                @default(0) @map("rejected_quantity") @db.Decimal(15, 4)
+  rejectionReason      String?                @map("rejection_reason")
+  batchNumber          String?                @map("batch_number")
+  serialNumbers        Json?                  @map("serial_numbers")
+  expiryDate           DateTime?              @map("expiry_date") @db.Timestamp(6)
+  notes                String?
+  sortOrder            Int                    @default(0) @map("sort_order")
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  goodsReceiptNotes    goodsReceiptNotes      @relation(fields: [grnId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "grn_items_grn_id_goods_receipt_notes_id_fkey")
+  items                items?                 @relation(fields: [itemId], references: [id], onUpdate: NoAction, map: "grn_items_item_id_items_id_fkey")
+  purchaseOrderItems   purchaseOrderItems     @relation(fields: [poItemId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "grn_items_po_item_id_purchase_order_items_id_fkey")
+  purchaseInvoiceItems purchaseInvoiceItems[]
+  purchaseReturnItems  purchaseReturnItems[]
+
+  @@index([grnId], map: "grn_items_grn_idx")
+  @@index([poItemId], map: "grn_items_po_item_idx")
+  @@map("grn_items")
+}
+
+model payments {
+  id                            String           @id
+  companyId                     String           @map("company_id")
+  paymentNumber                 String           @map("payment_number")
+  invoiceId                     String           @map("invoice_id")
+  supplierId                    String           @map("supplier_id")
+  paymentDate                   DateTime         @default(now()) @map("payment_date") @db.Timestamp(6)
+  amount                        Decimal          @db.Decimal(15, 4)
+  paymentMethod                 payment_method   @default(bank_transfer) @map("payment_method")
+  referenceNumber               String?          @map("reference_number")
+  bankAccount                   String?          @map("bank_account")
+  status                        payment_status   @default(pending)
+  notes                         String?
+  createdBy                     String           @map("created_by")
+  updatedBy                     String?          @map("updated_by")
+  createdAt                     DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                     DateTime         @default(now()) @map("updated_at") @db.Timestamp(6)
+  bankAccountId                 String?          @map("bank_account_id")
+  voucherId                     String?          @map("voucher_id")
+  bankAccounts                  bankAccounts?    @relation(fields: [bankAccountId], references: [id], onUpdate: NoAction, map: "payments_bank_account_id_bank_accounts_id_fkey")
+  companies                     companies        @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "payments_company_id_companies_id_fkey")
+  usersPaymentsCreatedByTousers users            @relation("payments_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_created_by_users_id_fkey")
+  purchaseInvoices              purchaseInvoices @relation(fields: [invoiceId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_invoice_id_purchase_invoices_id_fkey")
+  suppliers                     suppliers        @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_supplier_id_suppliers_id_fkey")
+  usersPaymentsUpdatedByTousers users?           @relation("payments_updated_byTousers", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_updated_by_users_id_fkey")
+  vouchers                      vouchers?        @relation(fields: [voucherId], references: [id], onUpdate: NoAction, map: "payments_voucher_id_vouchers_id_fkey")
+
+  @@unique([companyId, paymentNumber], map: "payments_company_number_uniq")
+  @@index([companyId], map: "payments_company_idx")
+  @@index([companyId, supplierId], map: "payments_company_supplier_idx")
+  @@index([invoiceId], map: "payments_invoice_idx")
+  @@index([companyId, status], map: "payments_status_idx")
+  @@index([supplierId], map: "payments_supplier_idx")
+}
+
+model poAmendments {
+  id                                  String         @id
+  poId                                String         @map("po_id")
+  amendmentNumber                     Int            @map("amendment_number")
+  reason                              String
+  changes                             Json
+  status                              String         @default("pending")
+  requestedBy                         String         @map("requested_by")
+  approvedBy                          String?        @map("approved_by")
+  approvedAt                          DateTime?      @map("approved_at") @db.Timestamp(6)
+  createdAt                           DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  usersPoAmendmentsApprovedByTousers  users?         @relation("po_amendments_approved_byTousers", fields: [approvedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "po_amendments_approved_by_users_id_fkey")
+  purchaseOrders                      purchaseOrders @relation(fields: [poId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "po_amendments_po_id_purchase_orders_id_fkey")
+  usersPoAmendmentsRequestedByTousers users          @relation("po_amendments_requested_byTousers", fields: [requestedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "po_amendments_requested_by_users_id_fkey")
+
+  @@unique([poId, amendmentNumber], map: "po_amendments_po_num_uniq")
+  @@index([poId], map: "po_amendments_po_idx")
+  @@map("po_amendments")
+}
+
+model purchaseInvoiceItems {
+  id                 String              @id
+  invoiceId          String              @map("invoice_id")
+  poItemId           String?             @map("po_item_id")
+  grnItemId          String?             @map("grn_item_id")
+  itemId             String?             @map("item_id")
+  description        String
+  quantity           Decimal             @db.Decimal(15, 4)
+  uomId              String?             @map("uom_id")
+  unitPrice          Decimal             @map("unit_price") @db.Decimal(15, 4)
+  discountAmount     Decimal?            @default(0) @map("discount_amount") @db.Decimal(15, 4)
+  taxRateId          String?             @map("tax_rate_id")
+  taxGroupId         String?             @map("tax_group_id")
+  taxAmount          Decimal?            @default(0) @map("tax_amount") @db.Decimal(15, 4)
+  totalAmount        Decimal             @map("total_amount") @db.Decimal(15, 4)
+  sortOrder          Int                 @default(0) @map("sort_order")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamp(6)
+  grnItems           grnItems?           @relation(fields: [grnItemId], references: [id], onUpdate: NoAction, map: "purchase_invoice_items_grn_item_id_grn_items_id_fkey")
+  purchaseInvoices   purchaseInvoices    @relation(fields: [invoiceId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_invoice_items_invoice_id_purchase_invoices_id_fkey")
+  items              items?              @relation(fields: [itemId], references: [id], onUpdate: NoAction, map: "purchase_invoice_items_item_id_items_id_fkey")
+  purchaseOrderItems purchaseOrderItems? @relation(fields: [poItemId], references: [id], onUpdate: NoAction, map: "purchase_invoice_items_po_item_id_purchase_order_items_id_fkey")
+  taxGroups          taxGroups?          @relation(fields: [taxGroupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_invoice_items_tax_group_id_tax_groups_id_fkey")
+  taxRates           taxRates?           @relation(fields: [taxRateId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_invoice_items_tax_rate_id_tax_rates_id_fkey")
+  unitsOfMeasure     unitsOfMeasure?     @relation(fields: [uomId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_invoice_items_uom_id_units_of_measure_id_fkey")
+
+  @@index([invoiceId], map: "inv_items_invoice_idx")
+  @@map("purchase_invoice_items")
+}
+
+model purchaseInvoices {
+  id                                    String                 @id
+  companyId                             String                 @map("company_id")
+  invoiceNumber                         String                 @map("invoice_number")
+  supplierInvoiceNumber                 String?                @map("supplier_invoice_number")
+  supplierId                            String                 @map("supplier_id")
+  poId                                  String?                @map("po_id")
+  grnId                                 String?                @map("grn_id")
+  invoiceDate                           DateTime               @default(now()) @map("invoice_date") @db.Timestamp(6)
+  dueDate                               DateTime?              @map("due_date") @db.Timestamp(6)
+  status                                invoice_status         @default(draft)
+  subtotal                              Decimal                @default(0) @db.Decimal(15, 4)
+  taxAmount                             Decimal                @default(0) @map("tax_amount") @db.Decimal(15, 4)
+  discountAmount                        Decimal                @default(0) @map("discount_amount") @db.Decimal(15, 4)
+  totalAmount                           Decimal                @default(0) @map("total_amount") @db.Decimal(15, 4)
+  paidAmount                            Decimal                @default(0) @map("paid_amount") @db.Decimal(15, 4)
+  balanceAmount                         Decimal                @default(0) @map("balance_amount") @db.Decimal(15, 4)
+  isMatchedWithPo                       Boolean                @default(false) @map("is_matched_with_po")
+  isMatchedWithGrn                      Boolean                @default(false) @map("is_matched_with_grn")
+  matchDiscrepancyNotes                 String?                @map("match_discrepancy_notes")
+  approvalInstanceId                    String?                @map("approval_instance_id")
+  notes                                 String?
+  createdBy                             String                 @map("created_by")
+  updatedBy                             String?                @map("updated_by")
+  createdAt                             DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                             DateTime               @default(now()) @map("updated_at") @db.Timestamp(6)
+  voucherId                             String?                @map("voucher_id")
+  payments                              payments[]
+  purchaseInvoiceItems                  purchaseInvoiceItems[]
+  companies                             companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_invoices_company_id_companies_id_fkey")
+  usersPurchaseInvoicesCreatedByTousers users                  @relation("purchase_invoices_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_invoices_created_by_users_id_fkey")
+  goodsReceiptNotes                     goodsReceiptNotes?     @relation(fields: [grnId], references: [id], onUpdate: NoAction, map: "purchase_invoices_grn_id_goods_receipt_notes_id_fkey")
+  approvalInstances                     approvalInstances?     @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "purchase_invoices_oCWkKk0P4rVV_fkey")
+  purchaseOrders                        purchaseOrders?        @relation(fields: [poId], references: [id], onUpdate: NoAction, map: "purchase_invoices_po_id_purchase_orders_id_fkey")
+  suppliers                             suppliers              @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_invoices_supplier_id_suppliers_id_fkey")
+  usersPurchaseInvoicesUpdatedByTousers users?                 @relation("purchase_invoices_updated_byTousers", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_invoices_updated_by_users_id_fkey")
+  vouchers                              vouchers?              @relation(fields: [voucherId], references: [id], onUpdate: NoAction, map: "purchase_invoices_voucher_id_vouchers_id_fkey")
+  purchaseReturns                       purchaseReturns[]
+
+  @@unique([companyId, invoiceNumber], map: "inv_company_number_uniq")
+  @@index([companyId], map: "inv_company_idx")
+  @@index([companyId, supplierId], map: "inv_company_supplier_idx")
+  @@index([companyId, dueDate], map: "inv_due_date_idx")
+  @@index([companyId, status], map: "inv_status_idx")
+  @@index([supplierId], map: "inv_supplier_idx")
+  @@map("purchase_invoices")
+}
+
+model purchaseOrderItems {
+  id                   String                 @id
+  poId                 String                 @map("po_id")
+  prItemId             String?                @map("pr_item_id")
+  quotationItemId      String?                @map("quotation_item_id")
+  itemId               String?                @map("item_id")
+  description          String
+  quantity             Decimal                @db.Decimal(15, 4)
+  receivedQuantity     Decimal                @default(0) @map("received_quantity") @db.Decimal(15, 4)
+  invoicedQuantity     Decimal                @default(0) @map("invoiced_quantity") @db.Decimal(15, 4)
+  uomId                String?                @map("uom_id")
+  unitPrice            Decimal                @map("unit_price") @db.Decimal(15, 4)
+  discountPercent      Decimal?               @default(0) @map("discount_percent") @db.Decimal(8, 4)
+  discountAmount       Decimal?               @default(0) @map("discount_amount") @db.Decimal(15, 4)
+  taxRateId            String?                @map("tax_rate_id")
+  taxGroupId           String?                @map("tax_group_id")
+  taxAmount            Decimal?               @default(0) @map("tax_amount") @db.Decimal(15, 4)
+  totalAmount          Decimal                @map("total_amount") @db.Decimal(15, 4)
+  expectedDeliveryDate DateTime?              @map("expected_delivery_date") @db.Timestamp(6)
+  notes                String?
+  sortOrder            Int                    @default(0) @map("sort_order")
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt            DateTime               @default(now()) @map("updated_at") @db.Timestamp(6)
+  grnItems             grnItems[]
+  purchaseInvoiceItems purchaseInvoiceItems[]
+  items                items?                 @relation(fields: [itemId], references: [id], onUpdate: NoAction, map: "purchase_order_items_item_id_items_id_fkey")
+  vendorQuotationItems vendorQuotationItems?  @relation(fields: [quotationItemId], references: [id], onUpdate: NoAction, map: "purchase_order_items_jyRZ1RQtPDp9_fkey")
+  purchaseOrders       purchaseOrders         @relation(fields: [poId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_order_items_po_id_purchase_orders_id_fkey")
+  purchaseRequestItems purchaseRequestItems?  @relation(fields: [prItemId], references: [id], onUpdate: NoAction, map: "purchase_order_items_pr_item_id_purchase_request_items_id_fkey")
+  taxGroups            taxGroups?             @relation(fields: [taxGroupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_order_items_tax_group_id_tax_groups_id_fkey")
+  taxRates             taxRates?              @relation(fields: [taxRateId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_order_items_tax_rate_id_tax_rates_id_fkey")
+  unitsOfMeasure       unitsOfMeasure?        @relation(fields: [uomId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_order_items_uom_id_units_of_measure_id_fkey")
+  purchaseReturnItems  purchaseReturnItems[]
+
+  @@index([poId], map: "po_items_po_idx")
+  @@map("purchase_order_items")
+}
+
+model purchaseOrders {
+  id                                                              String               @id
+  companyId                                                       String               @map("company_id")
+  poNumber                                                        String               @map("po_number")
+  supplierId                                                      String               @map("supplier_id")
+  quotationId                                                     String?              @map("quotation_id")
+  prId                                                            String?              @map("pr_id")
+  orderDate                                                       DateTime             @default(now()) @map("order_date") @db.Timestamp(6)
+  expectedDeliveryDate                                            DateTime?            @map("expected_delivery_date") @db.Timestamp(6)
+  warehouseId                                                     String?              @map("warehouse_id")
+  billingAddress                                                  String?              @map("billing_address")
+  shippingAddress                                                 String?              @map("shipping_address")
+  paymentTermsId                                                  String?              @map("payment_terms_id")
+  paymentTerms                                                    String?              @map("payment_terms")
+  deliveryTerms                                                   String?              @map("delivery_terms")
+  status                                                          po_status            @default(draft)
+  subtotal                                                        Decimal              @default(0) @db.Decimal(15, 4)
+  taxAmount                                                       Decimal              @default(0) @map("tax_amount") @db.Decimal(15, 4)
+  discountAmount                                                  Decimal              @default(0) @map("discount_amount") @db.Decimal(15, 4)
+  shippingAmount                                                  Decimal              @default(0) @map("shipping_amount") @db.Decimal(15, 4)
+  totalAmount                                                     Decimal              @default(0) @map("total_amount") @db.Decimal(15, 4)
+  receivedAmount                                                  Decimal              @default(0) @map("received_amount") @db.Decimal(15, 4)
+  invoicedAmount                                                  Decimal              @default(0) @map("invoiced_amount") @db.Decimal(15, 4)
+  approvalInstanceId                                              String?              @map("approval_instance_id")
+  sentAt                                                          DateTime?            @map("sent_at") @db.Timestamp(6)
+  acknowledgedAt                                                  DateTime?            @map("acknowledged_at") @db.Timestamp(6)
+  cancelledAt                                                     DateTime?            @map("cancelled_at") @db.Timestamp(6)
+  cancelReason                                                    String?              @map("cancel_reason")
+  notes                                                           String?
+  termsAndConditions                                              String?              @map("terms_and_conditions")
+  customFields                                                    Json?                @map("custom_fields")
+  createdBy                                                       String               @map("created_by")
+  updatedBy                                                       String?              @map("updated_by")
+  createdAt                                                       DateTime             @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                                                       DateTime             @default(now()) @map("updated_at") @db.Timestamp(6)
+  goodsReceiptNotes                                               goodsReceiptNotes[]
+  poAmendments                                                    poAmendments[]
+  purchaseInvoices                                                purchaseInvoices[]
+  purchaseOrderItems                                              purchaseOrderItems[]
+  approvalInstances                                               approvalInstances?   @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "purchase_orders_approval_instance_id_approval_instances_id_fkey")
+  companies                                                       companies            @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_orders_company_id_companies_id_fkey")
+  usersPurchaseOrdersCreatedByTousers                             users                @relation("purchase_orders_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_orders_created_by_users_id_fkey")
+  paymentTermsRelation                                            paymentTerms?        @relation(fields: [paymentTermsId], references: [id], onUpdate: NoAction, map: "purchase_orders_payment_terms_id_payment_terms_id_fkey")
+  purchaseRequestsPurchaseOrdersPrIdTopurchaseRequests            purchaseRequests?    @relation("purchase_orders_pr_idTopurchase_requests", fields: [prId], references: [id], onUpdate: NoAction, map: "purchase_orders_pr_id_purchase_requests_id_fkey")
+  vendorQuotations                                                vendorQuotations?    @relation(fields: [quotationId], references: [id], onUpdate: NoAction, map: "purchase_orders_quotation_id_vendor_quotations_id_fkey")
+  suppliers                                                       suppliers            @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_orders_supplier_id_suppliers_id_fkey")
+  usersPurchaseOrdersUpdatedByTousers                             users?               @relation("purchase_orders_updated_byTousers", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_orders_updated_by_users_id_fkey")
+  warehouses                                                      warehouses?          @relation(fields: [warehouseId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_orders_warehouse_id_warehouses_id_fkey")
+  purchaseRequestsPurchaseRequestsConvertedToPoIdTopurchaseOrders purchaseRequests[]   @relation("purchase_requests_converted_to_po_idTopurchase_orders")
+  purchaseReturns                                                 purchaseReturns[]
+
+  @@unique([companyId, poNumber], map: "po_company_number_uniq")
+  @@index([companyId], map: "po_company_idx")
+  @@index([companyId, supplierId], map: "po_company_supplier_idx")
+  @@index([companyId, orderDate], map: "po_order_date_idx")
+  @@index([companyId, status], map: "po_status_idx")
+  @@index([supplierId], map: "po_supplier_idx")
+  @@map("purchase_orders")
+}
+
+model purchaseRequestItems {
+  id                  String               @id
+  prId                String               @map("pr_id")
+  itemId              String?              @map("item_id")
+  description         String
+  quantity            Decimal              @db.Decimal(15, 4)
+  uomId               String?              @map("uom_id")
+  estimatedUnitPrice  Decimal?             @map("estimated_unit_price") @db.Decimal(15, 4)
+  estimatedTotalPrice Decimal?             @map("estimated_total_price") @db.Decimal(15, 4)
+  requiredDate        DateTime?            @map("required_date") @db.Timestamp(6)
+  notes               String?
+  sortOrder           Int                  @default(0) @map("sort_order")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamp(6)
+  purchaseOrderItems  purchaseOrderItems[]
+  items               items?               @relation(fields: [itemId], references: [id], onUpdate: NoAction, map: "purchase_request_items_item_id_items_id_fkey")
+  purchaseRequests    purchaseRequests     @relation(fields: [prId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_request_items_pr_id_purchase_requests_id_fkey")
+  unitsOfMeasure      unitsOfMeasure?      @relation(fields: [uomId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_request_items_uom_id_units_of_measure_id_fkey")
+  rfqItems            rfqItems[]
+
+  @@index([prId], map: "pr_items_pr_idx")
+  @@map("purchase_request_items")
+}
+
+model purchaseRequests {
+  id                                                                         String                 @id
+  companyId                                                                  String                 @map("company_id")
+  prNumber                                                                   String                 @map("pr_number")
+  title                                                                      String
+  requestedBy                                                                String                 @map("requested_by")
+  departmentId                                                               String?                @map("department_id")
+  costCenterId                                                               String?                @map("cost_center_id")
+  updatedBy                                                                  String?                @map("updated_by")
+  requiredDate                                                               DateTime?              @map("required_date") @db.Timestamp(6)
+  status                                                                     pr_status              @default(draft)
+  priority                                                                   pr_priority            @default(medium)
+  estimatedAmount                                                            Decimal?               @map("estimated_amount") @db.Decimal(15, 4)
+  notes                                                                      String?
+  approvalInstanceId                                                         String?                @map("approval_instance_id")
+  rejectionReason                                                            String?                @map("rejection_reason")
+  convertedToRfqId                                                           String?                @map("converted_to_rfq_id")
+  convertedToPoId                                                            String?                @map("converted_to_po_id")
+  createdAt                                                                  DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                                                                  DateTime               @default(now()) @map("updated_at") @db.Timestamp(6)
+  purchaseOrdersPurchaseOrdersPrIdTopurchaseRequests                         purchaseOrders[]       @relation("purchase_orders_pr_idTopurchase_requests")
+  purchaseRequestItems                                                       purchaseRequestItems[]
+  requestForQuotationsPurchaseRequestsConvertedToRfqIdTorequestForQuotations requestForQuotations?  @relation("purchase_requests_converted_to_rfq_idTorequest_for_quotations", fields: [convertedToRfqId], references: [id], onUpdate: NoAction, map: "purchase_requests_Lj9Pk7clYc7Z_fkey")
+  approvalInstances                                                          approvalInstances?     @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "purchase_requests_NXTriJF3mwrF_fkey")
+  companies                                                                  companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_requests_company_id_companies_id_fkey")
+  purchaseOrdersPurchaseRequestsConvertedToPoIdTopurchaseOrders              purchaseOrders?        @relation("purchase_requests_converted_to_po_idTopurchase_orders", fields: [convertedToPoId], references: [id], onUpdate: NoAction, map: "purchase_requests_converted_to_po_id_purchase_orders_id_fkey")
+  costCenters                                                                costCenters?           @relation(fields: [costCenterId], references: [id], onUpdate: NoAction, map: "purchase_requests_cost_center_id_cost_centers_id_fkey")
+  departments                                                                departments?           @relation(fields: [departmentId], references: [id], onUpdate: NoAction, map: "purchase_requests_department_id_departments_id_fkey")
+  usersPurchaseRequestsRequestedByTousers                                    users                  @relation("purchase_requests_requested_byTousers", fields: [requestedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_requests_requested_by_users_id_fkey")
+  usersPurchaseRequestsUpdatedByTousers                                      users?                 @relation("purchase_requests_updated_byTousers", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_requests_updated_by_users_id_fkey")
+  requestForQuotationsRequestForQuotationsPrIdTopurchaseRequests             requestForQuotations[] @relation("request_for_quotations_pr_idTopurchase_requests")
+
+  @@unique([companyId, prNumber], map: "pr_company_number_uniq")
+  @@index([companyId], map: "pr_company_idx")
+  @@index([requestedBy], map: "pr_requested_by_idx")
+  @@index([companyId, requiredDate], map: "pr_required_date_idx")
+  @@index([companyId, status], map: "pr_status_idx")
+  @@map("purchase_requests")
+}
+
+model purchaseReturnItems {
+  id                 String              @id
+  returnId           String              @map("return_id")
+  grnItemId          String?             @map("grn_item_id")
+  poItemId           String?             @map("po_item_id")
+  itemId             String?             @map("item_id")
+  description        String
+  quantity           Decimal             @db.Decimal(15, 4)
+  uomId              String?             @map("uom_id")
+  unitPrice          Decimal             @map("unit_price") @db.Decimal(15, 4)
+  taxRateId          String?             @map("tax_rate_id")
+  taxGroupId         String?             @map("tax_group_id")
+  taxAmount          Decimal?            @default(0) @map("tax_amount") @db.Decimal(15, 4)
+  totalAmount        Decimal             @map("total_amount") @db.Decimal(15, 4)
+  reason             String?
+  sortOrder          Int                 @default(0) @map("sort_order")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamp(6)
+  grnItems           grnItems?           @relation(fields: [grnItemId], references: [id], onUpdate: NoAction, map: "purchase_return_items_grn_item_id_grn_items_id_fkey")
+  items              items?              @relation(fields: [itemId], references: [id], onUpdate: NoAction, map: "purchase_return_items_item_id_items_id_fkey")
+  purchaseOrderItems purchaseOrderItems? @relation(fields: [poItemId], references: [id], onUpdate: NoAction, map: "purchase_return_items_po_item_id_purchase_order_items_id_fkey")
+  purchaseReturns    purchaseReturns     @relation(fields: [returnId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_return_items_return_id_purchase_returns_id_fkey")
+  taxGroups          taxGroups?          @relation(fields: [taxGroupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_return_items_tax_group_id_tax_groups_id_fkey")
+  taxRates           taxRates?           @relation(fields: [taxRateId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_return_items_tax_rate_id_tax_rates_id_fkey")
+  unitsOfMeasure     unitsOfMeasure?     @relation(fields: [uomId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_return_items_uom_id_units_of_measure_id_fkey")
+
+  @@index([returnId], map: "return_items_return_idx")
+  @@map("purchase_return_items")
+}
+
+model purchaseReturns {
+  id                                   String                @id
+  companyId                            String                @map("company_id")
+  returnNumber                         String                @map("return_number")
+  debitNoteNumber                      String?               @map("debit_note_number")
+  supplierId                           String                @map("supplier_id")
+  poId                                 String?               @map("po_id")
+  grnId                                String?               @map("grn_id")
+  invoiceId                            String?               @map("invoice_id")
+  warehouseId                          String?               @map("warehouse_id")
+  returnDate                           DateTime              @default(now()) @map("return_date") @db.Timestamp(6)
+  reason                               String
+  status                               return_status         @default(draft)
+  subtotal                             Decimal               @default(0) @db.Decimal(15, 4)
+  taxAmount                            Decimal               @default(0) @map("tax_amount") @db.Decimal(15, 4)
+  totalAmount                          Decimal               @default(0) @map("total_amount") @db.Decimal(15, 4)
+  approvalInstanceId                   String?               @map("approval_instance_id")
+  notes                                String?
+  createdBy                            String                @map("created_by")
+  updatedBy                            String?               @map("updated_by")
+  createdAt                            DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                            DateTime              @default(now()) @map("updated_at") @db.Timestamp(6)
+  voucherId                            String?               @map("voucher_id")
+  purchaseReturnItems                  purchaseReturnItems[]
+  companies                            companies             @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_returns_company_id_companies_id_fkey")
+  usersPurchaseReturnsCreatedByTousers users                 @relation("purchase_returns_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_returns_created_by_users_id_fkey")
+  goodsReceiptNotes                    goodsReceiptNotes?    @relation(fields: [grnId], references: [id], onUpdate: NoAction, map: "purchase_returns_grn_id_goods_receipt_notes_id_fkey")
+  purchaseInvoices                     purchaseInvoices?     @relation(fields: [invoiceId], references: [id], onUpdate: NoAction, map: "purchase_returns_invoice_id_purchase_invoices_id_fkey")
+  purchaseOrders                       purchaseOrders?       @relation(fields: [poId], references: [id], onUpdate: NoAction, map: "purchase_returns_po_id_purchase_orders_id_fkey")
+  suppliers                            suppliers             @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_returns_supplier_id_suppliers_id_fkey")
+  approvalInstances                    approvalInstances?    @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "purchase_returns_tCYn4NmYI5rI_fkey")
+  usersPurchaseReturnsUpdatedByTousers users?                @relation("purchase_returns_updated_byTousers", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_returns_updated_by_users_id_fkey")
+  vouchers                             vouchers?             @relation(fields: [voucherId], references: [id], onUpdate: NoAction, map: "purchase_returns_voucher_id_vouchers_id_fkey")
+  warehouses                           warehouses?           @relation(fields: [warehouseId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_returns_warehouse_id_warehouses_id_fkey")
+
+  @@unique([companyId, returnNumber], map: "returns_company_number_uniq")
+  @@index([companyId], map: "returns_company_idx")
+  @@index([companyId, supplierId], map: "returns_company_supplier_idx")
+  @@index([companyId, status], map: "returns_status_idx")
+  @@map("purchase_returns")
+}
+
+model requestForQuotations {
+  id                                                                     String             @id
+  companyId                                                              String             @map("company_id")
+  rfqNumber                                                              String             @map("rfq_number")
+  title                                                                  String
+  prId                                                                   String?            @map("pr_id")
+  createdBy                                                              String             @map("created_by")
+  updatedBy                                                              String?            @map("updated_by")
+  submissionDeadline                                                     DateTime?          @map("submission_deadline") @db.Timestamp(6)
+  status                                                                 rfq_status         @default(draft)
+  notes                                                                  String?
+  termsAndConditions                                                     String?            @map("terms_and_conditions")
+  approvalInstanceId                                                     String?            @map("approval_instance_id")
+  createdAt                                                              DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                                                              DateTime           @default(now()) @map("updated_at") @db.Timestamp(6)
+  purchaseRequestsPurchaseRequestsConvertedToRfqIdTorequestForQuotations purchaseRequests[] @relation("purchase_requests_converted_to_rfq_idTorequest_for_quotations")
+  companies                                                              companies          @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "request_for_quotations_company_id_companies_id_fkey")
+  usersRequestForQuotationsCreatedByTousers                              users              @relation("request_for_quotations_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "request_for_quotations_created_by_users_id_fkey")
+  approvalInstances                                                      approvalInstances? @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "request_for_quotations_ljJkWgHKWyeu_fkey")
+  purchaseRequestsRequestForQuotationsPrIdTopurchaseRequests             purchaseRequests?  @relation("request_for_quotations_pr_idTopurchase_requests", fields: [prId], references: [id], onUpdate: NoAction, map: "request_for_quotations_pr_id_purchase_requests_id_fkey")
+  usersRequestForQuotationsUpdatedByTousers                              users?             @relation("request_for_quotations_updated_byTousers", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "request_for_quotations_updated_by_users_id_fkey")
+  rfqItems                                                               rfqItems[]
+  rfqVendors                                                             rfqVendors[]
+  vendorQuotations                                                       vendorQuotations[]
+
+  @@unique([companyId, rfqNumber], map: "rfq_company_number_uniq")
+  @@index([companyId], map: "rfq_company_idx")
+  @@index([companyId, status], map: "rfq_status_idx")
+  @@map("request_for_quotations")
+}
+
+model rfqItems {
+  id                   String                 @id
+  rfqId                String                 @map("rfq_id")
+  prItemId             String?                @map("pr_item_id")
+  itemId               String?                @map("item_id")
+  description          String
+  quantity             Decimal                @db.Decimal(15, 4)
+  uomId                String?                @map("uom_id")
+  targetPrice          Decimal?               @map("target_price") @db.Decimal(15, 4)
+  requiredDate         DateTime?              @map("required_date") @db.Timestamp(6)
+  notes                String?
+  sortOrder            Int                    @default(0) @map("sort_order")
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  items                items?                 @relation(fields: [itemId], references: [id], onUpdate: NoAction, map: "rfq_items_item_id_items_id_fkey")
+  purchaseRequestItems purchaseRequestItems?  @relation(fields: [prItemId], references: [id], onUpdate: NoAction, map: "rfq_items_pr_item_id_purchase_request_items_id_fkey")
+  requestForQuotations requestForQuotations   @relation(fields: [rfqId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "rfq_items_rfq_id_request_for_quotations_id_fkey")
+  unitsOfMeasure       unitsOfMeasure?        @relation(fields: [uomId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "rfq_items_uom_id_units_of_measure_id_fkey")
+  vendorQuotationItems vendorQuotationItems[]
+
+  @@index([rfqId], map: "rfq_items_rfq_idx")
+  @@map("rfq_items")
+}
+
+model rfqVendors {
+  id                   String               @id
+  rfqId                String               @map("rfq_id")
+  supplierId           String               @map("supplier_id")
+  status               rfq_vendor_status    @default(invited)
+  invitedAt            DateTime             @default(now()) @map("invited_at") @db.Timestamp(6)
+  viewedAt             DateTime?            @map("viewed_at") @db.Timestamp(6)
+  respondedAt          DateTime?            @map("responded_at") @db.Timestamp(6)
+  notes                String?
+  requestForQuotations requestForQuotations @relation(fields: [rfqId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "rfq_vendors_rfq_id_request_for_quotations_id_fkey")
+  suppliers            suppliers            @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "rfq_vendors_supplier_id_suppliers_id_fkey")
+
+  @@unique([rfqId, supplierId], map: "rfq_vendors_rfq_supplier_uniq")
+  @@index([rfqId], map: "rfq_vendors_rfq_idx")
+  @@index([supplierId], map: "rfq_vendors_supplier_idx")
+  @@map("rfq_vendors")
+}
+
+model vendorQuotationItems {
+  id                 String               @id
+  quotationId        String               @map("quotation_id")
+  rfqItemId          String?              @map("rfq_item_id")
+  itemId             String?              @map("item_id")
+  description        String
+  quantity           Decimal              @db.Decimal(15, 4)
+  uomId              String?              @map("uom_id")
+  unitPrice          Decimal              @map("unit_price") @db.Decimal(15, 4)
+  discountPercent    Decimal?             @default(0) @map("discount_percent") @db.Decimal(8, 4)
+  discountAmount     Decimal?             @default(0) @map("discount_amount") @db.Decimal(15, 4)
+  taxRateId          String?              @map("tax_rate_id")
+  taxGroupId         String?              @map("tax_group_id")
+  taxAmount          Decimal?             @default(0) @map("tax_amount") @db.Decimal(15, 4)
+  totalAmount        Decimal              @map("total_amount") @db.Decimal(15, 4)
+  deliveryDays       Int?                 @map("delivery_days")
+  notes              String?
+  sortOrder          Int                  @default(0) @map("sort_order")
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamp(6)
+  purchaseOrderItems purchaseOrderItems[]
+  items              items?               @relation(fields: [itemId], references: [id], onUpdate: NoAction, map: "vendor_quotation_items_item_id_items_id_fkey")
+  vendorQuotations   vendorQuotations     @relation(fields: [quotationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "vendor_quotation_items_quotation_id_vendor_quotations_id_fkey")
+  rfqItems           rfqItems?            @relation(fields: [rfqItemId], references: [id], onUpdate: NoAction, map: "vendor_quotation_items_rfq_item_id_rfq_items_id_fkey")
+  taxGroups          taxGroups?           @relation(fields: [taxGroupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vendor_quotation_items_tax_group_id_tax_groups_id_fkey")
+  taxRates           taxRates?            @relation(fields: [taxRateId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vendor_quotation_items_tax_rate_id_tax_rates_id_fkey")
+  unitsOfMeasure     unitsOfMeasure?      @relation(fields: [uomId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vendor_quotation_items_uom_id_units_of_measure_id_fkey")
+
+  @@index([quotationId], map: "vq_items_quotation_idx")
+  @@map("vendor_quotation_items")
+}
+
+model vendorQuotations {
+  id                   String                 @id
+  rfqId                String                 @map("rfq_id")
+  supplierId           String                 @map("supplier_id")
+  quotationNumber      String?                @map("quotation_number")
+  quotedAt             DateTime               @default(now()) @map("quoted_at") @db.Timestamp(6)
+  validUntil           DateTime?              @map("valid_until") @db.Timestamp(6)
+  paymentTermsId       String?                @map("payment_terms_id")
+  paymentTerms         String?                @map("payment_terms")
+  deliveryDays         Int?                   @map("delivery_days")
+  deliveryTerms        String?                @map("delivery_terms")
+  subtotal             Decimal                @default(0) @db.Decimal(15, 4)
+  taxAmount            Decimal                @default(0) @map("tax_amount") @db.Decimal(15, 4)
+  discountAmount       Decimal                @default(0) @map("discount_amount") @db.Decimal(15, 4)
+  totalAmount          Decimal                @default(0) @map("total_amount") @db.Decimal(15, 4)
+  status               quotation_status       @default(received)
+  notes                String?
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt            DateTime               @default(now()) @map("updated_at") @db.Timestamp(6)
+  purchaseOrders       purchaseOrders[]
+  vendorQuotationItems vendorQuotationItems[]
+  paymentTermsRelation paymentTerms?          @relation(fields: [paymentTermsId], references: [id], onUpdate: NoAction, map: "vendor_quotations_payment_terms_id_payment_terms_id_fkey")
+  requestForQuotations requestForQuotations   @relation(fields: [rfqId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "vendor_quotations_rfq_id_request_for_quotations_id_fkey")
+  suppliers            suppliers              @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vendor_quotations_supplier_id_suppliers_id_fkey")
+
+  @@unique([rfqId, supplierId], map: "vendor_quotations_rfq_supplier_uniq")
+  @@index([rfqId], map: "vendor_quotations_rfq_idx")
+  @@index([supplierId], map: "vendor_quotations_supplier_idx")
+  @@map("vendor_quotations")
+}
+
+enum grn_status {
+  draft
+  confirmed
+  cancelled
+}
+
+enum invoice_status {
+  draft
+  pending
+  approved
+  partially_paid
+  paid
+  overdue
+  cancelled
+}
+
+enum payment_method {
+  bank_transfer
+  cheque
+  cash
+  online
+  other
+}
+
+enum payment_status {
+  pending
+  completed
+  failed
+  cancelled
+}
+
+enum po_status {
+  draft
+  approved
+  sent
+  acknowledged
+  partially_received
+  received
+  closed
+  cancelled
+}
+
+enum pr_priority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum pr_status {
+  draft
+  submitted
+  approved
+  rejected
+  cancelled
+  converted
+}
+
+enum quotation_status {
+  received
+  under_review
+  accepted
+  rejected
+}
+
+enum return_status {
+  draft
+  submitted
+  approved
+  sent
+  completed
+  cancelled
+}
+
+enum rfq_status {
+  draft
+  sent
+  closed
+  cancelled
+}
+
+enum rfq_vendor_status {
+  invited
+  viewed
+  quoted
+  declined
+  no_response
+}

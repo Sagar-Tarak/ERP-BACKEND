@@ -1,30 +1,48 @@
 import { Router } from "express";
+import { auditMutations } from "../../../middleware/audit";
+import { z } from "zod";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+  listQuerySchema,
+} from "../../../shared/validation/validate";
+import * as schema from "./warehouses.schema";
 import {
   requireAuth,
   requireCompany,
-  requireRole,
+  requirePermission,
 } from "../../../middleware/auth";
 import * as controller from "./warehouses.controller";
 
 const router = Router();
-router.use(requireAuth, requireCompany);
+router.use(requireAuth, requireCompany, auditMutations("warehouses"));
 
-router.get("/", controller.list);
-router.get("/:id", controller.getById);
+router.get("/", validateQuery(listQuerySchema), controller.list);
+router.get(
+  "/:id",
+  validateQuery(listQuerySchema),
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  controller.getById,
+);
 router.post(
   "/",
-  requireRole("owner", "admin", "purchase_manager", "store_keeper"),
-  controller.create
+  requirePermission("masters:warehouse:write"),
+  validateBody(schema.createWarehouseSchema),
+  controller.create,
 );
 router.put(
   "/:id",
-  requireRole("owner", "admin", "purchase_manager", "store_keeper"),
-  controller.update
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:warehouse:write"),
+  validateBody(schema.updateWarehouseSchema),
+  controller.update,
 );
 router.delete(
   "/:id",
-  requireRole("owner", "admin", "purchase_manager"),
-  controller.remove
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:inventory:delete"),
+  controller.remove,
 );
 
 export default router;

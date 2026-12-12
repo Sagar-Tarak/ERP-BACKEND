@@ -1,9 +1,8 @@
 import "dotenv/config";
-import { db } from "./src/db";
-import { users, sessions } from "./src/db/schema/auth";
+import { prisma } from "./src/db/prisma";
 
-const allUsers = await db.select().from(users);
-const allSessions = await db.select().from(sessions);
+const allUsers = await prisma.users.findMany();
+const allSessions = await prisma.sessions.findMany();
 
 console.log("=== Users ===");
 console.log(allUsers);

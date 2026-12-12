@@ -1,6 +1,6 @@
-import { and, asc, count, eq, isNull } from "drizzle-orm";
-import { db } from "../../../db";
-import { warehouses } from "../../../db/schema/masters";
+import { findTenantRecordOrThrow } from "../../../shared/db/tenant-guard";
+import { prisma } from "../../../db/prisma";
+import type { Prisma, warehouses } from "../../../generated/prisma/client";
 import { buildSearchFilter } from "../../../shared/db/query-helpers";
 import { codeGenerationService } from "../../../shared/services/code-generation.service";
 import { AppError } from "../../../shared/http/errors";
@@ -11,51 +11,39 @@ import type {
 
 export async function listWarehouses(
   companyId: string,
-  opts: { search?: string; activeOnly?: boolean; limit: number; offset: number }
+  opts: {
+    search?: string;
+    activeOnly?: boolean;
+    limit: number;
+    sortOrder?: "asc" | "desc";
+    offset: number;
+  },
 ) {
-  const conditions = [
-    eq(warehouses.companyId, companyId),
-    isNull(warehouses.deletedAt),
-  ];
-  if (opts.activeOnly) {
-    conditions.push(eq(warehouses.isActive, true));
-  }
-  const searchFilter = buildSearchFilter(
-    opts.search,
-    warehouses.name,
-    warehouses.code,
-    warehouses.city
-  );
-  if (searchFilter) conditions.push(searchFilter);
+  const orFilter = buildSearchFilter(opts.search, "name", "code", "city");
+  const where: Prisma.warehousesWhereInput = {
+    companyId: companyId,
+    deletedAt: null,
+    ...(opts.activeOnly ? { isActive: true } : {}),
+    ...(orFilter ? { OR: orFilter } : {}),
+  };
 
-  const where = and(...conditions);
-
-  const [rows, [{ total }]] = await Promise.all([
-    db
-      .select()
-      .from(warehouses)
-      .where(where)
-      .orderBy(asc(warehouses.name))
-      .limit(opts.limit)
-      .offset(opts.offset),
-    db.select({ total: count() }).from(warehouses).where(where),
+  const [rows, total] = await Promise.all([
+    prisma.warehouses.findMany({
+      where,
+      orderBy: { name: opts.sortOrder ?? "asc" },
+      take: opts.limit,
+      skip: opts.offset,
+    }),
+    prisma.warehouses.count({ where }),
   ]);
 
-  return { rows, total };
+  return { rows: rows, total };
 }
 
 export async function getWarehouseById(companyId: string, id: string) {
-  const [row] = await db
-    .select()
-    .from(warehouses)
-    .where(
-      and(
-        eq(warehouses.id, id),
-        eq(warehouses.companyId, companyId),
-        isNull(warehouses.deletedAt)
-      )
-    )
-    .limit(1);
+  const row = await prisma.warehouses.findFirst({
+    where: { id, companyId: companyId, deletedAt: null },
+  });
 
   if (!row) throw AppError.notFound("Warehouse not found");
   return row;
@@ -63,29 +51,24 @@ export async function getWarehouseById(companyId: string, id: string) {
 
 export async function createWarehouse(
   companyId: string,
-  data: CreateWarehouseInput
+  data: CreateWarehouseInput,
 ) {
-  return db.transaction(async (tx) => {
-    const code = await codeGenerationService.next(
-      companyId,
-      "WAREHOUSE",
-      { executor: tx }
-    );
+  const created = await prisma.$transaction(async (tx) => {
+    const code = await codeGenerationService.next(companyId, "WAREHOUSE", {
+      executor: tx,
+    });
 
     if (data.isDefault) {
-      await tx
-        .update(warehouses)
-        .set({ isDefault: false, updatedAt: new Date() })
-        .where(
-          and(eq(warehouses.companyId, companyId), isNull(warehouses.deletedAt))
-        );
+      await tx.warehouses.updateMany({
+        where: { companyId: companyId, deletedAt: null },
+        data: { isDefault: false, updatedAt: new Date() },
+      });
     }
 
-    const [created] = await tx
-      .insert(warehouses)
-      .values({
+    return tx.warehouses.create({
+      data: {
         id: crypto.randomUUID(),
-        companyId,
+        companyId: companyId,
         code,
         name: data.name,
         addressLine1: data.addressLine1,
@@ -98,63 +81,72 @@ export async function createWarehouse(
         contactPhone: data.contactPhone,
         isDefault: data.isDefault,
         isActive: data.isActive,
-      })
-      .returning();
-
-    return created;
+      },
+    });
   });
+
+  return created;
 }
 
 export async function updateWarehouse(
   companyId: string,
   id: string,
-  data: UpdateWarehouseInput
+  data: UpdateWarehouseInput,
 ) {
-  return db.transaction(async (tx) => {
+  const updated = await prisma.$transaction(async (tx) => {
+    await findTenantRecordOrThrow("warehouses", id, companyId, "Warehouse", tx);
+
     if (data.isDefault) {
-      await tx
-        .update(warehouses)
-        .set({ isDefault: false, updatedAt: new Date() })
-        .where(
-          and(eq(warehouses.companyId, companyId), isNull(warehouses.deletedAt))
-        );
+      await tx.warehouses.updateMany({
+        where: { companyId: companyId, deletedAt: null },
+        data: { isDefault: false, updatedAt: new Date() },
+      });
     }
 
-    const [updated] = await tx
-      .update(warehouses)
-      .set({ ...data, updatedAt: new Date() })
-      .where(
-        and(
-          eq(warehouses.id, id),
-          eq(warehouses.companyId, companyId),
-          isNull(warehouses.deletedAt)
-        )
-      )
-      .returning();
-
-    if (!updated) throw AppError.notFound("Warehouse not found");
-    return updated;
+    return tx.warehouses.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.addressLine1 !== undefined
+          ? { addressLine1: data.addressLine1 }
+          : {}),
+        ...(data.addressLine2 !== undefined
+          ? { addressLine2: data.addressLine2 }
+          : {}),
+        ...(data.city !== undefined ? { city: data.city } : {}),
+        ...(data.state !== undefined ? { state: data.state } : {}),
+        ...(data.country !== undefined ? { country: data.country } : {}),
+        ...(data.postalCode !== undefined
+          ? { postalCode: data.postalCode }
+          : {}),
+        ...(data.contactPerson !== undefined
+          ? { contactPerson: data.contactPerson }
+          : {}),
+        ...(data.contactPhone !== undefined
+          ? { contactPhone: data.contactPhone }
+          : {}),
+        ...(data.isDefault !== undefined ? { isDefault: data.isDefault } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        updatedAt: new Date(),
+      },
+    });
   });
+
+  return updated;
 }
 
 export async function deleteWarehouse(companyId: string, id: string) {
-  const [deleted] = await db
-    .update(warehouses)
-    .set({
+  await findTenantRecordOrThrow("warehouses", id, companyId, "Warehouse");
+
+  const deleted = await prisma.warehouses.update({
+    where: { id },
+    data: {
       deletedAt: new Date(),
       isActive: false,
       isDefault: false,
       updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(warehouses.id, id),
-        eq(warehouses.companyId, companyId),
-        isNull(warehouses.deletedAt)
-      )
-    )
-    .returning();
+    },
+  });
 
-  if (!deleted) throw AppError.notFound("Warehouse not found");
   return deleted;
 }

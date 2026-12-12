@@ -1,29 +1,42 @@
 import { Router } from "express";
+import { auditMutations } from "../../../middleware/audit";
+import { z } from "zod";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+  listQuerySchema,
+} from "../../../shared/validation/validate";
+import * as schema from "./categories.schema";
 import {
   requireAuth,
   requireCompany,
-  requireRole,
+  requirePermission,
 } from "../../../middleware/auth";
 import * as controller from "./categories.controller";
 
 const router = Router();
-router.use(requireAuth, requireCompany);
+router.use(requireAuth, requireCompany, auditMutations("item_categories"));
 
-router.get("/", controller.list);
+router.get("/", validateQuery(listQuerySchema), controller.list);
 router.post(
   "/",
-  requireRole("owner", "admin", "purchase_manager", "purchase_officer"),
-  controller.create
+  requirePermission("masters:inventory:write"),
+  validateBody(schema.createCategorySchema),
+  controller.create,
 );
 router.put(
   "/:id",
-  requireRole("owner", "admin", "purchase_manager", "purchase_officer"),
-  controller.update
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:inventory:write"),
+  validateBody(schema.updateCategorySchema),
+  controller.update,
 );
 router.delete(
   "/:id",
-  requireRole("owner", "admin", "purchase_manager"),
-  controller.remove
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:inventory:delete"),
+  controller.remove,
 );
 
 export default router;

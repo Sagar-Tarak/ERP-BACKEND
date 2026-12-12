@@ -1,18 +1,40 @@
-import { and, asc, count, eq, isNull } from "drizzle-orm";
-import { db } from "../../../db";
-import {
-  itemCategories,
-  items,
-  taxGroups,
-  taxRates,
-  unitsOfMeasure,
-} from "../../../db/schema/masters";
-import { ledgerAccounts } from "../../../db/schema/accounting";
+import { prisma } from "../../../db/prisma";
+import { Prisma, type items } from "../../../generated/prisma/client";
 import { buildSearchFilter } from "../../../shared/db/query-helpers";
-import { assertBelongsToCompany } from "../../../shared/db/tenant-guard";
+import {
+  assertBelongsToCompany,
+  findTenantRecordOrThrow,
+} from "../../../shared/db/tenant-guard";
 import { codeGenerationService } from "../../../shared/services/code-generation.service";
 import { AppError } from "../../../shared/http/errors";
 import type { CreateItemInput, UpdateItemInput } from "./items.schema";
+
+function mapItem(row: items) {
+  return {
+    id: row.id,
+    companyId: row.companyId,
+    code: row.code,
+    name: row.name,
+    description: row.description,
+    type: row.type,
+    categoryId: row.categoryId,
+    uomId: row.uomId,
+    taxRateId: row.taxRateId,
+    taxGroupId: row.taxGroupId,
+    purchaseAccountId: row.purchaseAccountId,
+    standardPrice: row.standardPrice?.toString() ?? null,
+    minOrderQuantity: row.minOrderQuantity?.toString() ?? null,
+    leadTimeDays: row.leadTimeDays,
+    hsnCode: row.hsnCode,
+    barcode: row.barcode,
+    customFields: row.customFields,
+    isActive: row.isActive,
+    createdBy: row.createdBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
+  };
+}
 
 export async function listItems(
   companyId: string,
@@ -22,73 +44,82 @@ export async function listItems(
     categoryId?: string;
     type?: "product" | "service" | "asset";
     limit: number;
+    sortOrder?: "asc" | "desc";
     offset: number;
-  }
+  },
 ) {
-  const conditions = [eq(items.companyId, companyId), isNull(items.deletedAt)];
-
-  if (opts.activeOnly) conditions.push(eq(items.isActive, true));
-  if (opts.categoryId) conditions.push(eq(items.categoryId, opts.categoryId));
-  if (opts.type) conditions.push(eq(items.type, opts.type));
-
-  const searchFilter = buildSearchFilter(
+  const orFilter = buildSearchFilter(
     opts.search,
-    items.name,
-    items.code,
-    items.hsnCode,
-    items.barcode
+    "name",
+    "code",
+    "hsnCode",
+    "barcode",
   );
-  if (searchFilter) conditions.push(searchFilter);
+  const where: Prisma.itemsWhereInput = {
+    companyId: companyId,
+    deletedAt: null,
+    ...(opts.activeOnly ? { isActive: true } : {}),
+    ...(opts.categoryId ? { categoryId: opts.categoryId } : {}),
+    ...(opts.type ? { type: opts.type } : {}),
+    ...(orFilter ? { OR: orFilter } : {}),
+  };
 
-  const where = and(...conditions);
-
-  const [rows, [{ total }]] = await Promise.all([
-    db
-      .select()
-      .from(items)
-      .where(where)
-      .orderBy(asc(items.name))
-      .limit(opts.limit)
-      .offset(opts.offset),
-    db.select({ total: count() }).from(items).where(where),
+  const [rows, total] = await Promise.all([
+    prisma.items.findMany({
+      where,
+      orderBy: { name: opts.sortOrder ?? "asc" },
+      take: opts.limit,
+      skip: opts.offset,
+    }),
+    prisma.items.count({ where }),
   ]);
 
-  return { rows, total };
+  return { rows: rows.map(mapItem), total };
 }
 
 export async function getItemById(companyId: string, id: string) {
-  const [row] = await db
-    .select()
-    .from(items)
-    .where(
-      and(eq(items.id, id), eq(items.companyId, companyId), isNull(items.deletedAt))
-    )
-    .limit(1);
+  const row = await prisma.items.findFirst({
+    where: { id, companyId: companyId, deletedAt: null },
+  });
 
   if (!row) throw AppError.notFound("Item not found");
-  return row;
+  return mapItem(row);
 }
 
 export async function createItem(
   companyId: string,
   userId: string,
-  data: CreateItemInput
+  data: CreateItemInput,
 ) {
   await Promise.all([
-    assertBelongsToCompany(itemCategories, data.categoryId, companyId, "Category"),
-    assertBelongsToCompany(unitsOfMeasure, data.uomId, companyId, "UOM"),
-    assertBelongsToCompany(taxRates, data.taxRateId, companyId, "Tax rate"),
-    assertBelongsToCompany(taxGroups, data.taxGroupId, companyId, "Tax group"),
-    assertBelongsToCompany(ledgerAccounts, data.purchaseAccountId, companyId, "Purchase account"),
+    assertBelongsToCompany(
+      "itemCategories",
+      data.categoryId,
+      companyId,
+      "Category",
+    ),
+    assertBelongsToCompany("unitsOfMeasure", data.uomId, companyId, "UOM"),
+    assertBelongsToCompany("taxRates", data.taxRateId, companyId, "Tax rate"),
+    assertBelongsToCompany(
+      "taxGroups",
+      data.taxGroupId,
+      companyId,
+      "Tax group",
+    ),
+    assertBelongsToCompany(
+      "ledgerAccounts",
+      data.purchaseAccountId,
+      companyId,
+      "Purchase account",
+    ),
   ]);
 
   const code = await codeGenerationService.next(companyId, "ITEM");
 
-  const [created] = await db
-    .insert(items)
-    .values({
+  const created = await prisma.items.create({
+    data: {
       id: crypto.randomUUID(),
-      companyId,
+      companyId: companyId,
       code,
       name: data.name,
       description: data.description,
@@ -99,7 +130,9 @@ export async function createItem(
       taxGroupId: data.taxGroupId ?? null,
       purchaseAccountId: data.purchaseAccountId ?? null,
       standardPrice:
-        data.standardPrice !== undefined ? String(data.standardPrice) : undefined,
+        data.standardPrice !== undefined
+          ? String(data.standardPrice)
+          : undefined,
       minOrderQuantity:
         data.minOrderQuantity !== undefined
           ? String(data.minOrderQuantity)
@@ -107,72 +140,92 @@ export async function createItem(
       leadTimeDays: data.leadTimeDays,
       hsnCode: data.hsnCode,
       barcode: data.barcode,
-      customFields: data.customFields,
+      customFields:
+        data.customFields === undefined
+          ? undefined
+          : (data.customFields as Prisma.InputJsonValue),
       isActive: data.isActive,
       createdBy: userId,
-    })
-    .returning();
+    },
+  });
 
-  return created;
+  return mapItem(created);
 }
 
 export async function updateItem(
   companyId: string,
   id: string,
-  data: UpdateItemInput
+  data: UpdateItemInput,
 ) {
   await Promise.all([
-    assertBelongsToCompany(itemCategories, data.categoryId, companyId, "Category"),
-    assertBelongsToCompany(unitsOfMeasure, data.uomId, companyId, "UOM"),
-    assertBelongsToCompany(taxRates, data.taxRateId, companyId, "Tax rate"),
-    assertBelongsToCompany(taxGroups, data.taxGroupId, companyId, "Tax group"),
-    assertBelongsToCompany(ledgerAccounts, data.purchaseAccountId, companyId, "Purchase account"),
+    assertBelongsToCompany(
+      "itemCategories",
+      data.categoryId,
+      companyId,
+      "Category",
+    ),
+    assertBelongsToCompany("unitsOfMeasure", data.uomId, companyId, "UOM"),
+    assertBelongsToCompany("taxRates", data.taxRateId, companyId, "Tax rate"),
+    assertBelongsToCompany(
+      "taxGroups",
+      data.taxGroupId,
+      companyId,
+      "Tax group",
+    ),
+    assertBelongsToCompany(
+      "ledgerAccounts",
+      data.purchaseAccountId,
+      companyId,
+      "Purchase account",
+    ),
   ]);
 
-  const [updated] = await db
-    .update(items)
-    .set({
-      ...(data.name !== undefined && { name: data.name }),
-      ...(data.description !== undefined && { description: data.description }),
-      ...(data.type !== undefined && { type: data.type }),
-      ...(data.categoryId !== undefined && { categoryId: data.categoryId }),
-      ...(data.uomId !== undefined && { uomId: data.uomId }),
-      ...(data.taxRateId !== undefined && { taxRateId: data.taxRateId }),
-      ...(data.taxGroupId !== undefined && { taxGroupId: data.taxGroupId }),
-      ...(data.purchaseAccountId !== undefined && {
-        purchaseAccountId: data.purchaseAccountId,
-      }),
-      ...(data.standardPrice !== undefined && {
-        standardPrice: String(data.standardPrice),
-      }),
-      ...(data.minOrderQuantity !== undefined && {
-        minOrderQuantity: String(data.minOrderQuantity),
-      }),
-      ...(data.leadTimeDays !== undefined && { leadTimeDays: data.leadTimeDays }),
-      ...(data.hsnCode !== undefined && { hsnCode: data.hsnCode }),
-      ...(data.barcode !== undefined && { barcode: data.barcode }),
-      ...(data.customFields !== undefined && { customFields: data.customFields }),
-      ...(data.isActive !== undefined && { isActive: data.isActive }),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(eq(items.id, id), eq(items.companyId, companyId), isNull(items.deletedAt))
-    )
-    .returning();
+  await findTenantRecordOrThrow("items", id, companyId, "Item");
 
-  if (!updated) throw AppError.notFound("Item not found");
-  return updated;
+  const updated = await prisma.items.update({
+    where: { id },
+    data: {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.description !== undefined
+        ? { description: data.description }
+        : {}),
+      ...(data.type !== undefined ? { type: data.type } : {}),
+      ...(data.categoryId !== undefined ? { categoryId: data.categoryId } : {}),
+      ...(data.uomId !== undefined ? { uomId: data.uomId } : {}),
+      ...(data.taxRateId !== undefined ? { taxRateId: data.taxRateId } : {}),
+      ...(data.taxGroupId !== undefined ? { taxGroupId: data.taxGroupId } : {}),
+      ...(data.purchaseAccountId !== undefined
+        ? { purchaseAccountId: data.purchaseAccountId }
+        : {}),
+      ...(data.standardPrice !== undefined
+        ? { standardPrice: String(data.standardPrice) }
+        : {}),
+      ...(data.minOrderQuantity !== undefined
+        ? { minOrderQuantity: String(data.minOrderQuantity) }
+        : {}),
+      ...(data.leadTimeDays !== undefined
+        ? { leadTimeDays: data.leadTimeDays }
+        : {}),
+      ...(data.hsnCode !== undefined ? { hsnCode: data.hsnCode } : {}),
+      ...(data.barcode !== undefined ? { barcode: data.barcode } : {}),
+      ...(data.customFields !== undefined
+        ? { customFields: data.customFields as Prisma.InputJsonValue }
+        : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      updatedAt: new Date(),
+    },
+  });
+
+  return mapItem(updated);
 }
 
 export async function deleteItem(companyId: string, id: string) {
-  const [deleted] = await db
-    .update(items)
-    .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
-    .where(
-      and(eq(items.id, id), eq(items.companyId, companyId), isNull(items.deletedAt))
-    )
-    .returning();
+  await findTenantRecordOrThrow("items", id, companyId, "Item");
 
-  if (!deleted) throw AppError.notFound("Item not found");
-  return deleted;
+  const deleted = await prisma.items.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false, updatedAt: new Date() },
+  });
+
+  return mapItem(deleted);
 }

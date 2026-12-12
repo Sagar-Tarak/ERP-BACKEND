@@ -40,7 +40,7 @@ export const bulkCodeConfigSchema = z.object({
     .array(
       codeConfigBodySchema.extend({
         module: codeModuleSchema,
-      })
+      }),
     )
     .min(1),
 });

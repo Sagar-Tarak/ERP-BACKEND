@@ -29,86 +29,97 @@ Platform (SaaS Operator)
 ## 3. SaaS Platform Layer
 
 ### 3.1 Plans & Subscriptions
-| Table | Purpose |
-|---|---|
-| `plans` | Subscription tiers (Free, Starter, Pro, Enterprise) |
-| `plan_features` | Which features are included per plan |
-| `subscriptions` | Which plan a company is on |
-| `subscription_history` | Audit log of plan changes |
+
+| Table                  | Purpose                                             |
+| ---------------------- | --------------------------------------------------- |
+| `plans`                | Subscription tiers (Free, Starter, Pro, Enterprise) |
+| `plan_features`        | Which features are included per plan                |
+| `subscriptions`        | Which plan a company is on                          |
+| `subscription_history` | Audit log of plan changes                           |
 
 ### 3.2 Feature Flags
-| Table | Purpose |
-|---|---|
-| `features` | Master list of all features (e.g. `rfq_enabled`, `multi_currency`, `approval_workflow`) |
-| `company_feature_overrides` | Per-company overrides (enable/disable regardless of plan) |
+
+| Table                       | Purpose                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `features`                  | Master list of all features (e.g. `rfq_enabled`, `multi_currency`, `approval_workflow`) |
+| `company_feature_overrides` | Per-company overrides (enable/disable regardless of plan)                               |
 
 ### 3.3 Platform Administration
-| Table | Purpose |
-|---|---|
-| `platform_admins` | Super-admin users (not company-scoped) |
-| `audit_logs` | Full audit trail of all actions across all tenants |
+
+| Table             | Purpose                                            |
+| ----------------- | -------------------------------------------------- |
+| `platform_admins` | Super-admin users (not company-scoped)             |
+| `audit_logs`      | Full audit trail of all actions across all tenants |
 
 ---
 
 ## 4. Company / Tenant Layer
 
 ### 4.1 Company
-| Field | Type | Notes |
-|---|---|---|
-| id | text | PK |
-| name | text | Company display name |
-| slug | text | Unique, used for subdomain routing |
-| logo | text | URL |
-| email | text | Primary contact email |
-| phone | text | |
-| address | text | |
-| default_currency | text | ISO 4217 (e.g. INR, USD) |
-| timezone | text | e.g. Asia/Kolkata |
-| fiscal_year_start | text | e.g. `04-01` (April 1) |
-| is_active | boolean | |
+
+| Field             | Type    | Notes                              |
+| ----------------- | ------- | ---------------------------------- |
+| id                | text    | PK                                 |
+| name              | text    | Company display name               |
+| slug              | text    | Unique, used for subdomain routing |
+| logo              | text    | URL                                |
+| email             | text    | Primary contact email              |
+| phone             | text    |                                    |
+| address           | text    |                                    |
+| default_currency  | text    | ISO 4217 (e.g. INR, USD)           |
+| timezone          | text    | e.g. Asia/Kolkata                  |
+| fiscal_year_start | text    | e.g. `04-01` (April 1)             |
+| is_active         | boolean |                                    |
 
 ### 4.2 Company Users & Roles
+
 Roles in the purchase module:
 
-| Role | Permissions |
-|---|---|
-| `owner` | Full access + billing |
-| `admin` | Full access |
-| `purchase_manager` | Approve PR, PO, Invoice |
-| `purchase_officer` | Create PR, RFQ, PO |
-| `store_keeper` | Create & confirm GRN |
-| `accounts` | Manage Invoice & Payments |
-| `viewer` | Read-only |
+| Role               | Permissions               |
+| ------------------ | ------------------------- |
+| `owner`            | Full access + billing     |
+| `admin`            | Full access               |
+| `purchase_manager` | Approve PR, PO, Invoice   |
+| `purchase_officer` | Create PR, RFQ, PO        |
+| `store_keeper`     | Create & confirm GRN      |
+| `accounts`         | Manage Invoice & Payments |
+| `viewer`           | Read-only                 |
 
 ---
 
 ## 5. Master Data Layer
 
 ### 5.1 Currencies
+
 - Code (ISO 4217), name, symbol, decimal places
 - Company picks default; each document stores its own currency + exchange rate
 
 ### 5.2 Units of Measure (UOM)
+
 - System defaults + company-specific
 - Types: weight, volume, length, quantity, time, other
 - UOM conversions table for automatic conversion
 
 ### 5.3 Tax Rates
+
 - Company-scoped
 - Types: percentage, fixed
 - Supports GST, VAT, etc.
 - Tax groups (combine multiple tax rates, e.g. CGST + SGST)
 
 ### 5.4 Warehouses / Locations
+
 - Company-scoped
 - Multiple warehouses per company
 - Used as delivery location on PO and GRN
 
 ### 5.5 Item Categories
+
 - Hierarchical (parent → child)
 - Company-scoped
 
 ### 5.6 Items (Product/Service Master)
+
 - type: `product` | `service` | `asset`
 - Linked to category, UOM, default tax rate
 - Tracks last purchase price
@@ -116,6 +127,7 @@ Roles in the purchase module:
 - Supplier-item mapping (which suppliers supply which items)
 
 ### 5.7 Suppliers (Vendor Master)
+
 - Company-scoped
 - Multiple contacts per supplier
 - Multiple addresses (billing, shipping)
@@ -132,6 +144,7 @@ Roles in the purchase module:
 ```
 
 ### 6.1 Purchase Request (PR)
+
 - Internal request to purchase items
 - Status: `draft` → `submitted` → `approved` / `rejected` → `converted` / `cancelled`
 - Priority: low, medium, high, urgent
@@ -139,6 +152,7 @@ Roles in the purchase module:
 - Goes through approval workflow
 
 ### 6.2 Request for Quotation (RFQ)
+
 - Can be created from PR or standalone
 - Sent to multiple suppliers
 - Has a submission deadline
@@ -146,6 +160,7 @@ Roles in the purchase module:
 - Each invited vendor has their own status
 
 ### 6.3 Vendor Quotations
+
 - Supplier responds to RFQ
 - Line-item level pricing, taxes, discounts
 - Valid-until date
@@ -153,6 +168,7 @@ Roles in the purchase module:
 - Status: `received` → `under_review` → `accepted` / `rejected`
 
 ### 6.4 Purchase Order (PO)
+
 - Created from vendor quotation or directly
 - Status: `draft` → `approved` → `sent` → `acknowledged` → `partially_received` → `received` → `closed` / `cancelled`
 - Multi-currency with exchange rate
@@ -160,6 +176,7 @@ Roles in the purchase module:
 - Amendment history (PO revisions)
 
 ### 6.5 Goods Receipt Note (GRN)
+
 - Records physical receipt of goods
 - Partial receipts allowed (multiple GRNs per PO)
 - Quality check: accepted qty + rejected qty + rejection reason
@@ -167,12 +184,14 @@ Roles in the purchase module:
 - Links to PO and warehouse
 
 ### 6.6 Purchase Invoice
+
 - Linked to PO and/or GRN
 - 3-way match validation (auto-flag discrepancies)
 - Status: `draft` → `pending` → `approved` → `partially_paid` → `paid` → `overdue` / `cancelled`
 - Due date with overdue tracking
 
 ### 6.7 Payments
+
 - Multiple payments per invoice (partial payments)
 - Methods: bank_transfer, cheque, cash, online, other
 - Currency + exchange rate
@@ -184,6 +203,7 @@ Roles in the purchase module:
 ## 7. Approval Workflow Engine
 
 ### Design
+
 - **Approval Templates**: reusable workflows assigned per document type
 - **Approval Steps**: ordered steps, each with one or more approvers
 - **Approval Rule**: conditional (e.g. amount > 50,000 → require manager)
@@ -191,34 +211,35 @@ Roles in the purchase module:
 - **Approval Actions**: each approver's action (approve/reject/delegate)
 
 ### Tables
-| Table | Purpose |
-|---|---|
-| `approval_templates` | Named reusable workflow (e.g. "PO Approval > 1L") |
-| `approval_template_steps` | Ordered steps in a template |
-| `approval_step_approvers` | Who approves each step (user or role) |
-| `approval_rules` | Conditions that determine which template to apply |
-| `approval_instances` | One per document submitted for approval |
-| `approval_instance_steps` | State of each step in a live instance |
-| `approval_actions` | Approve / Reject / Delegate actions taken |
+
+| Table                     | Purpose                                           |
+| ------------------------- | ------------------------------------------------- |
+| `approval_templates`      | Named reusable workflow (e.g. "PO Approval > 1L") |
+| `approval_template_steps` | Ordered steps in a template                       |
+| `approval_step_approvers` | Who approves each step (user or role)             |
+| `approval_rules`          | Conditions that determine which template to apply |
+| `approval_instances`      | One per document submitted for approval           |
+| `approval_instance_steps` | State of each step in a live instance             |
+| `approval_actions`        | Approve / Reject / Delegate actions taken         |
 
 ---
 
 ## 8. Feature Flags Reference
 
-| Feature Key | Description | Available From |
-|---|---|---|
-| `rfq_enabled` | Request for Quotation module | Starter |
-| `multi_currency` | Multi-currency on documents | Pro |
-| `approval_workflow` | Configurable approval chains | Starter |
-| `vendor_portal` | Supplier self-service portal | Pro |
-| `budget_control` | Budget limits on PRs | Pro |
-| `recurring_po` | Auto-generate repeat POs | Enterprise |
-| `api_access` | REST API access | Pro |
-| `custom_fields` | Add custom fields to any document | Enterprise |
-| `audit_log` | Full audit trail | Starter |
-| `email_notifications` | Email alerts on status changes | Starter |
-| `advanced_reports` | Analytics & spend reports | Pro |
-| `data_export` | CSV/PDF export | Starter |
+| Feature Key           | Description                       | Available From |
+| --------------------- | --------------------------------- | -------------- |
+| `rfq_enabled`         | Request for Quotation module      | Starter        |
+| `multi_currency`      | Multi-currency on documents       | Pro            |
+| `approval_workflow`   | Configurable approval chains      | Starter        |
+| `vendor_portal`       | Supplier self-service portal      | Pro            |
+| `budget_control`      | Budget limits on PRs              | Pro            |
+| `recurring_po`        | Auto-generate repeat POs          | Enterprise     |
+| `api_access`          | REST API access                   | Pro            |
+| `custom_fields`       | Add custom fields to any document | Enterprise     |
+| `audit_log`           | Full audit trail                  | Starter        |
+| `email_notifications` | Email alerts on status changes    | Starter        |
+| `advanced_reports`    | Analytics & spend reports         | Pro            |
+| `data_export`         | CSV/PDF export                    | Starter        |
 
 ---
 
@@ -240,6 +261,7 @@ src/db/schema/
 ## 10. Numbering Convention (per company)
 
 Each document type auto-increments per company:
+
 - PR: `PR-2024-00001`
 - RFQ: `RFQ-2024-00001`
 - PO: `PO-2024-00001`

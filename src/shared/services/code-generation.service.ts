@@ -21,7 +21,7 @@ export class CodeGenerationService {
   next(
     companyId: string,
     module: CodeModule,
-    opts?: { date?: Date; executor?: DbExecutor }
+    opts?: { date?: Date; executor?: DbExecutor },
   ) {
     return generateNextCode(companyId, module, opts);
   }
@@ -33,7 +33,7 @@ export class CodeGenerationService {
     companyId: string,
     module: CodeModule,
     count: number,
-    opts?: { date?: Date; executor?: DbExecutor }
+    opts?: { date?: Date; executor?: DbExecutor },
   ) {
     return generateBatchCodes(companyId, module, count, opts);
   }
@@ -44,7 +44,7 @@ export class CodeGenerationService {
   preview(
     companyId: string,
     module: CodeModule,
-    opts?: { date?: Date; executor?: DbExecutor }
+    opts?: { date?: Date; executor?: DbExecutor },
   ) {
     return previewNextCode(companyId, module, opts);
   }
@@ -52,7 +52,7 @@ export class CodeGenerationService {
   getEffectiveConfig(
     companyId: string,
     module: CodeModule,
-    executor?: DbExecutor
+    executor?: DbExecutor,
   ) {
     return getEffectiveCodeConfig(companyId, module, executor);
   }

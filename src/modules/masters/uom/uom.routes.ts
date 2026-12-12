@@ -1,37 +1,68 @@
 import { Router } from "express";
-import { requireAuth, requireCompany, requireRole } from "../../../middleware/auth";
+import { auditMutations } from "../../../middleware/audit";
+import { z } from "zod";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+  listQuerySchema,
+} from "../../../shared/validation/validate";
+import * as schema from "./uom.schema";
+import {
+  requireAuth,
+  requireCompany,
+  requirePermission,
+} from "../../../middleware/auth";
 import * as controller from "./uom.controller";
 
 const router = Router();
-router.use(requireAuth, requireCompany);
+router.use(
+  requireAuth,
+  requireCompany,
+  auditMutations((req) =>
+    req.path.startsWith("/conversions")
+      ? "uom_conversions"
+      : "units_of_measure",
+  ),
+);
 
-router.get("/", controller.list);
+router.get("/", validateQuery(listQuerySchema), controller.list);
 router.post(
   "/",
-  requireRole("owner", "admin", "purchase_manager", "purchase_officer"),
-  controller.create
+  requirePermission("masters:inventory:write"),
+  validateBody(schema.createUomSchema),
+  controller.create,
 );
 router.put(
   "/:id",
-  requireRole("owner", "admin", "purchase_manager", "purchase_officer"),
-  controller.update
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:inventory:write"),
+  validateBody(schema.updateUomSchema),
+  controller.update,
 );
 router.delete(
   "/:id",
-  requireRole("owner", "admin", "purchase_manager"),
-  controller.remove
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:inventory:delete"),
+  controller.remove,
 );
 
-router.get("/conversions", controller.listConversions);
+router.get(
+  "/conversions",
+  validateQuery(listQuerySchema),
+  controller.listConversions,
+);
 router.post(
   "/conversions",
-  requireRole("owner", "admin", "purchase_manager", "purchase_officer"),
-  controller.upsertConversion
+  requirePermission("masters:inventory:write"),
+  validateBody(schema.createConversionSchema),
+  controller.upsertConversion,
 );
 router.delete(
   "/conversions/:id",
-  requireRole("owner", "admin", "purchase_manager"),
-  controller.removeConversion
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:inventory:delete"),
+  controller.removeConversion,
 );
 
 export default router;

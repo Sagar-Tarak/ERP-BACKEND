@@ -1,15 +1,14 @@
-import { hashPassword } from "better-auth/crypto";
-import { and, asc, count, desc, eq } from "drizzle-orm";
-import { db } from "../../db";
-import { accounts, users } from "../../db/schema/auth";
-import { subscriptions, plans } from "../../db/schema/platform";
-import {
+import { auth } from "../../lib/auth";
+import { prisma } from "../../db/prisma";
+import { Prisma } from "../../generated/prisma/client";
+import type {
   companies,
   companyInvitations,
   companyUsers,
-} from "../../db/schema/tenants";
+} from "../../generated/prisma/client";
 import { AppError } from "../../shared/http/errors";
 import { recordAuditLog } from "../platform/platform.service";
+import { afterCommit, withAfterCommit } from "../../db/after-commit";
 import { seedDefaultAccountingSetup } from "./accounting-settings.service";
 import type {
   CreateCompanyInput,
@@ -19,73 +18,97 @@ import type {
   UpdateMemberInput,
 } from "./companies.schema";
 
-export async function listAllCompanies() {
-  return db.select().from(companies).orderBy(asc(companies.name));
+function mapCompany(row: companies) {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    logoUrl: row.logo,
+    email: row.email,
+    phone: row.phone,
+    website: row.website,
+    addressLine1: row.addressLine1,
+    addressLine2: row.addressLine2,
+    city: row.city,
+    state: row.state,
+    country: row.country,
+    postalCode: row.postalCode,
+    taxNumber: row.taxNumber,
+    defaultCurrency: row.defaultCurrency,
+    timezone: row.timezone,
+    fiscalYearStart: row.fiscalYearStart,
+    dateFormat: row.dateFormat,
+    isActive: row.isActive,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export async function listAllCompanies(
+  pagination: { skip?: number; take?: number } = {},
+) {
+  const rows = await prisma.companies.findMany({
+    ...pagination,
+    orderBy: { name: "asc" },
+  });
+  return rows.map(mapCompany);
 }
 
 export async function getPlatformStats() {
-  const [companyCounts] = await db
-    .select({
-      totalCompanies: count(),
-    })
-    .from(companies);
-
-  const [activeCounts] = await db
-    .select({ count: count() })
-    .from(companies)
-    .where(eq(companies.isActive, true));
-
-  const [userCounts] = await db.select({ count: count() }).from(users);
-
-  const [pendingInviteCounts] = await db
-    .select({ count: count() })
-    .from(companyInvitations)
-    .where(eq(companyInvitations.status, "pending"));
-
-  const recentCompanies = await db
-    .select()
-    .from(companies)
-    .orderBy(desc(companies.createdAt))
-    .limit(5);
-
-  const totalCompanies = companyCounts?.totalCompanies ?? 0;
-  const activeCompanies = activeCounts?.count ?? 0;
+  const [
+    totalCompanies,
+    activeCompanies,
+    totalUsers,
+    pendingInvitations,
+    recentCompanies,
+  ] = await Promise.all([
+    prisma.companies.count(),
+    prisma.companies.count({ where: { isActive: true } }),
+    prisma.users.count(),
+    prisma.companyInvitations.count({ where: { status: "pending" } }),
+    prisma.companies.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 5,
+    }),
+  ]);
 
   return {
     totalCompanies,
     activeCompanies,
     suspendedCompanies: Math.max(0, totalCompanies - activeCompanies),
-    totalUsers: userCounts?.count ?? 0,
-    pendingInvitations: pendingInviteCounts?.count ?? 0,
-    recentCompanies,
+    totalUsers,
+    pendingInvitations,
+    recentCompanies: recentCompanies.map(mapCompany),
   };
 }
 
 export async function listUserCompanies(userId: string) {
-  return db
-    .select({
-      company: companies,
-      role: companyUsers.role,
-      joinedAt: companyUsers.joinedAt,
-    })
-    .from(companyUsers)
-    .innerJoin(companies, eq(companies.id, companyUsers.companyId))
-    .where(
-      and(
-        eq(companyUsers.userId, userId),
-        eq(companyUsers.isActive, true),
-        eq(companies.isActive, true)
-      )
-    )
-    .orderBy(asc(companies.name));
+  const rows = await prisma.companyUsers.findMany({
+    where: {
+      userId: userId,
+      isActive: true,
+      companies: { isActive: true },
+    },
+    include: {
+      companies: true,
+    },
+    orderBy: {
+      companies: { name: "asc" },
+    },
+  });
+
+  return rows.map((row) => ({
+    company: mapCompany(row.companies),
+    role: row.role,
+    joinedAt: row.joinedAt,
+  }));
 }
 
 export async function createCompany(userId: string, data: CreateCompanyInput) {
-  const [existing] = await db
-    .select({ id: companies.id })
-    .from(companies)
-    .where(eq(companies.slug, data.slug))
-    .limit(1);
+  const existing = await prisma.companies.findUnique({
+    where: { slug: data.slug },
+    select: { id: true },
+  });
 
   if (existing) {
     throw AppError.conflict(`Company slug '${data.slug}' is already taken`);
@@ -93,372 +116,400 @@ export async function createCompany(userId: string, data: CreateCompanyInput) {
 
   const companyId = crypto.randomUUID();
 
-  return db.transaction(async (tx) => {
-    const [company] = await tx
-      .insert(companies)
-      .values({
+  const company = await prisma.$transaction(async (tx) => {
+    const created = await tx.companies.create({
+      data: {
         id: companyId,
         ...data,
-      })
-      .returning();
+      },
+    });
 
-    await tx.insert(companyUsers).values({
-      id: crypto.randomUUID(),
-      companyId,
-      userId,
-      role: "owner",
-      isActive: true,
+    await tx.companyUsers.create({
+      data: {
+        id: crypto.randomUUID(),
+        companyId: companyId,
+        userId: userId,
+        role: "owner",
+        isActive: true,
+      },
     });
 
     await seedDefaultAccountingSetup(companyId, userId, tx);
 
-    return company;
+    return created;
   });
+
+  return mapCompany(company);
 }
 
 export async function getCompanyById(companyId: string) {
-  const [company] = await db
-    .select()
-    .from(companies)
-    .where(eq(companies.id, companyId))
-    .limit(1);
+  const company = await prisma.companies.findUnique({
+    where: { id: companyId },
+  });
 
   if (!company) throw AppError.notFound("Company not found");
-  return company;
+  return mapCompany(company);
 }
 
 export async function updateCompany(
   companyId: string,
-  data: UpdateCompanyInput
+  data: UpdateCompanyInput,
 ) {
-  const [updated] = await db
-    .update(companies)
-    .set({ ...data, updatedAt: new Date() })
-    .where(eq(companies.id, companyId))
-    .returning();
+  const existing = await prisma.companies.findUnique({
+    where: { id: companyId },
+    select: { id: true },
+  });
+  if (!existing) throw AppError.notFound("Company not found");
 
-  if (!updated) throw AppError.notFound("Company not found");
-  return updated;
+  const updated = await prisma.companies.update({
+    where: { id: companyId },
+    data: {
+      ...data,
+      updatedAt: new Date(),
+    },
+  });
+
+  return mapCompany(updated);
 }
 
 export async function setCompanyStatus(companyId: string, isActive: boolean) {
-  const [updated] = await db
-    .update(companies)
-    .set({ isActive, updatedAt: new Date() })
-    .where(eq(companies.id, companyId))
-    .returning();
+  const existing = await prisma.companies.findUnique({
+    where: { id: companyId },
+    select: { id: true },
+  });
+  if (!existing) throw AppError.notFound("Company not found");
 
-  if (!updated) throw AppError.notFound("Company not found");
-  return updated;
+  const updated = await prisma.companies.update({
+    where: { id: companyId },
+    data: { isActive: isActive, updatedAt: new Date() },
+  });
+
+  return mapCompany(updated);
 }
 
 // ─── Members ──────────────────────────────────────────────────────────────────
 
-export async function listMembers(companyId: string) {
-  return db
-    .select({
-      id: companyUsers.id,
-      userId: companyUsers.userId,
-      role: companyUsers.role,
-      isActive: companyUsers.isActive,
-      joinedAt: companyUsers.joinedAt,
-      name: users.name,
-      email: users.email,
-      image: users.image,
-    })
-    .from(companyUsers)
-    .innerJoin(users, eq(users.id, companyUsers.userId))
-    .where(eq(companyUsers.companyId, companyId))
-    .orderBy(asc(users.name));
+export async function listMembers(
+  companyId: string,
+  pagination: { skip?: number; take?: number } = {},
+) {
+  const rows = await prisma.companyUsers.findMany({
+    ...pagination,
+    where: { companyId: companyId },
+    include: {
+      usersCompanyUsersUserIdTousers: {
+        select: { name: true, email: true, image: true },
+      },
+    },
+    orderBy: {
+      usersCompanyUsersUserIdTousers: { name: "asc" },
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    userId: row.userId,
+    role: row.role,
+    isActive: row.isActive,
+    joinedAt: row.joinedAt,
+    name: row.usersCompanyUsersUserIdTousers.name,
+    email: row.usersCompanyUsersUserIdTousers.email,
+    image: row.usersCompanyUsersUserIdTousers.image,
+  }));
 }
 
 export async function updateMember(
   companyId: string,
   memberId: string,
-  data: UpdateMemberInput
+  data: UpdateMemberInput,
 ) {
-  const [target] = await db
-    .select()
-    .from(companyUsers)
-    .where(
-      and(eq(companyUsers.id, memberId), eq(companyUsers.companyId, companyId))
-    )
-    .limit(1);
+  const updated = await prisma.$transaction(
+    async (tx) => {
+      const target = await tx.companyUsers.findFirst({
+        where: { id: memberId, companyId: companyId },
+      });
+      if (!target) throw AppError.notFound("Member not found");
 
-  if (!target) throw AppError.notFound("Member not found");
+      // Prevent demoting or deactivating the last active owner.
+      if (
+        target.role === "owner" &&
+        target.isActive &&
+        ((data.role && data.role !== "owner") || data.isActive === false)
+      ) {
+        const ownerCount = await tx.companyUsers.count({
+          where: { companyId: companyId, role: "owner", isActive: true },
+        });
+        if (ownerCount <= 1) {
+          throw AppError.badRequest(
+            "Company must have at least one active owner",
+          );
+        }
+      }
 
-  // Prevent demoting or deactivating the last active owner
-  if (
-    target.role === "owner" &&
-    ((data.role && data.role !== "owner") || data.isActive === false)
-  ) {
-    const owners = await db
-      .select({ id: companyUsers.id })
-      .from(companyUsers)
-      .where(
-        and(
-          eq(companyUsers.companyId, companyId),
-          eq(companyUsers.role, "owner"),
-          eq(companyUsers.isActive, true)
-        )
-      );
-
-    if (owners.length <= 1) {
-      throw AppError.badRequest("Company must have at least one active owner");
-    }
-  }
-
-  const [updated] = await db
-    .update(companyUsers)
-    .set({ ...data, updatedAt: new Date() })
-    .where(
-      and(eq(companyUsers.id, memberId), eq(companyUsers.companyId, companyId))
-    )
-    .returning();
+      return tx.companyUsers.update({
+        where: { id: memberId },
+        data: {
+          ...(data.role !== undefined ? { role: data.role } : {}),
+          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+          updatedAt: new Date(),
+        },
+      });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
 
   return updated;
 }
 
 // ─── Invitations ──────────────────────────────────────────────────────────────
 
-export async function listInvitations(companyId: string) {
-  return db
-    .select()
-    .from(companyInvitations)
-    .where(eq(companyInvitations.companyId, companyId))
-    .orderBy(desc(companyInvitations.createdAt));
+export async function listInvitations(
+  companyId: string,
+  pagination: { skip?: number; take?: number } = {},
+) {
+  const rows = await prisma.companyInvitations.findMany({
+    ...pagination,
+    where: { companyId: companyId },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows;
 }
 
 export async function createInvitation(
   companyId: string,
   invitedBy: string,
-  data: CreateInvitationInput
+  data: CreateInvitationInput,
 ) {
-  // Check if user is already an active member
-  const [existingMember] = await db
-    .select({ id: companyUsers.id })
-    .from(companyUsers)
-    .innerJoin(users, eq(users.id, companyUsers.userId))
-    .where(
-      and(
-        eq(companyUsers.companyId, companyId),
-        eq(users.email, data.email),
-        eq(companyUsers.isActive, true)
-      )
-    )
-    .limit(1);
+  const existingMember = await prisma.companyUsers.findFirst({
+    where: {
+      companyId: companyId,
+      isActive: true,
+      usersCompanyUsersUserIdTousers: {
+        email: data.email,
+      },
+    },
+    select: { id: true },
+  });
 
   if (existingMember) {
     throw AppError.conflict("User is already a member of this company");
   }
 
-  const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+  const token =
+    crypto.randomUUID().replace(/-/g, "") +
+    crypto.randomUUID().replace(/-/g, "");
   const expiresAt = new Date(
-    Date.now() + data.expiresInDays * 24 * 60 * 60 * 1000
+    Date.now() + data.expiresInDays * 24 * 60 * 60 * 1000,
   );
 
-  const [created] = await db
-    .insert(companyInvitations)
-    .values({
+  const created = await prisma.companyInvitations.create({
+    data: {
       id: crypto.randomUUID(),
-      companyId,
+      companyId: companyId,
       email: data.email,
       role: data.role,
       token,
       status: "pending",
-      invitedBy,
-      expiresAt,
-    })
-    .returning();
+      invitedBy: invitedBy,
+      expiresAt: expiresAt,
+    },
+  });
 
   return created;
 }
 
-export async function revokeInvitation(companyId: string, invitationId: string) {
-  const [updated] = await db
-    .update(companyInvitations)
-    .set({ status: "revoked", updatedAt: new Date() })
-    .where(
-      and(
-        eq(companyInvitations.id, invitationId),
-        eq(companyInvitations.companyId, companyId),
-        eq(companyInvitations.status, "pending")
-      )
-    )
-    .returning();
+export async function revokeInvitation(
+  companyId: string,
+  invitationId: string,
+) {
+  const existing = await prisma.companyInvitations.findFirst({
+    where: {
+      id: invitationId,
+      companyId: companyId,
+      status: "pending",
+    },
+    select: { id: true },
+  });
 
-  if (!updated) throw AppError.notFound("Pending invitation not found");
-  return updated;
+  if (!existing) throw AppError.notFound("Pending invitation not found");
+
+  const result = await prisma.companyInvitations.updateMany({
+    where: { id: existing.id, companyId: companyId, status: "pending" },
+    data: { status: "revoked", updatedAt: new Date() },
+  });
+  if (result.count !== 1)
+    throw AppError.conflict("Invitation is no longer pending");
+
+  return prisma.companyInvitations.findUniqueOrThrow({
+    where: { id: existing.id },
+  });
 }
 
 export async function acceptInvitation(
   token: string,
-  user: { id: string; email: string }
+  user: { id: string; email: string },
 ) {
-  const [invite] = await db
-    .select()
-    .from(companyInvitations)
-    .where(eq(companyInvitations.token, token))
-    .limit(1);
+  const invite = await prisma.companyInvitations.findUnique({
+    where: { token },
+  });
 
   if (!invite) throw AppError.notFound("Invalid invitation token");
   if (invite.status !== "pending") {
     throw AppError.badRequest(`Invitation is ${invite.status}`);
   }
   if (invite.expiresAt < new Date()) {
-    await db
-      .update(companyInvitations)
-      .set({ status: "expired", updatedAt: new Date() })
-      .where(eq(companyInvitations.id, invite.id));
+    await prisma.companyInvitations.update({
+      where: { id: invite.id },
+      data: { status: "expired", updatedAt: new Date() },
+    });
     throw AppError.badRequest("Invitation has expired");
   }
   if (invite.email.toLowerCase() !== user.email.toLowerCase()) {
     throw AppError.forbidden("This invitation was sent to a different email");
   }
 
-  return db.transaction(async (tx) => {
-    const [member] = await tx
-      .insert(companyUsers)
-      .values({
-        id: crypto.randomUUID(),
-        companyId: invite.companyId,
-        userId: user.id,
-        role: invite.role,
-        isActive: true,
-        invitedBy: invite.invitedBy,
-      })
-      .onConflictDoUpdate({
-        target: [companyUsers.companyId, companyUsers.userId],
-        set: {
+  const member = await withAfterCommit(() =>
+    prisma.$transaction(async (tx) => {
+      const acceptedAt = new Date();
+      const claimed = await tx.companyInvitations.updateMany({
+        where: {
+          id: invite.id,
+          status: "pending",
+          expiresAt: { gt: acceptedAt },
+        },
+        data: {
+          status: "accepted",
+          acceptedAt: acceptedAt,
+          updatedAt: acceptedAt,
+        },
+      });
+      if (claimed.count !== 1) {
+        throw AppError.conflict(
+          "Invitation is no longer pending or has expired",
+        );
+      }
+
+      const upserted = await tx.companyUsers.upsert({
+        where: {
+          companyId_userId: {
+            companyId: invite.companyId,
+            userId: user.id,
+          },
+        },
+        create: {
+          id: crypto.randomUUID(),
+          companyId: invite.companyId,
+          userId: user.id,
+          role: invite.role,
+          isActive: true,
+          invitedBy: invite.invitedBy,
+        },
+        update: {
           role: invite.role,
           isActive: true,
           updatedAt: new Date(),
         },
-      })
-      .returning();
+      });
 
-    await tx
-      .update(companyInvitations)
-      .set({
-        status: "accepted",
-        acceptedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(companyInvitations.id, invite.id));
+      return upserted;
+    }),
+  );
 
-    return member;
-  });
+  return member;
 }
 
 export async function getCompanyDetails(companyId: string) {
   const company = await getCompanyById(companyId);
-  const [members, subRows] = await Promise.all([
+  const [members, sub] = await Promise.all([
     listMembers(companyId),
-    db
-      .select({
-        id: subscriptions.id,
-        planId: subscriptions.planId,
-        planName: plans.name,
-        status: subscriptions.status,
-        monthlyPrice: plans.monthlyPrice,
-        yearlyPrice: plans.yearlyPrice,
-        currentPeriodStart: subscriptions.currentPeriodStart,
-        currentPeriodEnd: subscriptions.currentPeriodEnd,
-      })
-      .from(subscriptions)
-      .innerJoin(plans, eq(plans.id, subscriptions.planId))
-      .where(eq(subscriptions.companyId, companyId))
-      .orderBy(desc(subscriptions.updatedAt))
-      .limit(1),
+    prisma.subscriptions.findFirst({
+      where: { companyId: companyId },
+      include: {
+        plans: {
+          select: { name: true, monthlyPrice: true, yearlyPrice: true },
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+    }),
   ]);
 
   return {
     company,
     members,
-    subscription: subRows[0] ?? null,
+    subscription: sub
+      ? {
+          id: sub.id,
+          planId: sub.planId,
+          planName: sub.plans.name,
+          status: sub.status,
+          monthlyPrice: sub.plans.monthlyPrice.toString(),
+          yearlyPrice: sub.plans.yearlyPrice.toString(),
+          currentPeriodStart: sub.currentPeriodStart,
+          currentPeriodEnd: sub.currentPeriodEnd,
+        }
+      : null,
   };
 }
 
 export async function createCompanyUser(
   companyId: string,
   actorUserId: string,
-  data: CreateCompanyUserInput
+  data: CreateCompanyUserInput,
 ) {
   await getCompanyById(companyId);
 
-  const member = await db.transaction(async (tx) => {
-    const [existingUser] = await tx
-      .select()
-      .from(users)
-      .where(eq(users.email, data.email))
-      .limit(1);
+  let existingUser = await prisma.users.findUnique({
+    where: { email: data.email },
+  });
+  if (!existingUser) {
+    const created = await auth.api.signUpEmail({
+      body: { name: data.name, email: data.email, password: data.password },
+    });
+    existingUser = await prisma.users.findUnique({
+      where: { id: created.user.id },
+    });
+    if (!existingUser)
+      throw new Error("User was not found after Better Auth signup");
+  }
 
-    let userId: string;
-
-    if (existingUser) {
-      const [existingMember] = await tx
-        .select({ id: companyUsers.id })
-        .from(companyUsers)
-        .where(
-          and(
-            eq(companyUsers.companyId, companyId),
-            eq(companyUsers.userId, existingUser.id)
-          )
-        )
-        .limit(1);
-
-      if (existingMember) {
+  const member = await withAfterCommit(() =>
+    prisma.$transaction(async (tx) => {
+      const existingMember = await tx.companyUsers.findFirst({
+        where: { companyId: companyId, userId: existingUser.id },
+        select: { id: true },
+      });
+      if (existingMember)
         throw AppError.conflict("User is already a member of this company");
-      }
-      userId = existingUser.id;
-    } else {
-      userId = crypto.randomUUID();
-      const hashedPassword = await hashPassword(data.password);
+      const created = await tx.companyUsers.create({
+        data: {
+          id: crypto.randomUUID(),
+          companyId: companyId,
+          userId: existingUser.id,
+          role: data.role,
+          isActive: true,
+          invitedBy: actorUserId,
+        },
+      });
 
-      await tx.insert(users).values({
-        id: userId,
-        name: data.name,
+      afterCommit(() =>
+        recordAuditLog({
+          companyId,
+          userId: actorUserId,
+          action: "create",
+          tableName: "company_users",
+          recordId: created.id,
+          newValues: { email: data.email, role: data.role },
+        }),
+      );
+
+      return {
+        ...created,
+        name: existingUser.name,
         email: data.email,
-        emailVerified: true,
-      });
-
-      await tx.insert(accounts).values({
-        id: crypto.randomUUID(),
-        accountId: userId,
-        providerId: "credential",
-        userId,
-        password: hashedPassword,
-      });
-    }
-
-    const [created] = await tx
-      .insert(companyUsers)
-      .values({
-        id: crypto.randomUUID(),
-        companyId,
-        userId,
-        role: data.role,
-        isActive: true,
-        invitedBy: actorUserId,
-      })
-      .returning();
-
-    return {
-      ...created,
-      name: existingUser?.name ?? data.name,
-      email: data.email,
-      image: existingUser?.image ?? null,
-    };
-  });
-
-  await recordAuditLog({
-    companyId,
-    userId: actorUserId,
-    action: "create",
-    tableName: "company_users",
-    recordId: member.id,
-    newValues: { email: data.email, role: data.role },
-  });
+        image: existingUser.image,
+      };
+    }),
+  );
 
   return member;
 }

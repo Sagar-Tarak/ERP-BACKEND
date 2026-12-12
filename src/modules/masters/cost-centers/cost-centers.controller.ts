@@ -1,56 +1,54 @@
 import type { Request, Response } from "express";
 import { created, ok } from "../../../shared/http/response";
-import { parseBody } from "../../../shared/validation/validate";
-import {
-  createCostCenterSchema,
-  updateCostCenterSchema,
-} from "./cost-centers.schema";
 import * as service from "./cost-centers.service";
+import { optionalPagination } from "../../../shared/db/pagination";
 
 export async function list(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
-  const departmentId =
-    typeof req.query.departmentId === "string"
-      ? req.query.departmentId.trim()
+  const companyId = res.locals.companyId;
+  const search =
+    typeof res.locals.validatedQuery.search === "string"
+      ? res.locals.validatedQuery.search.trim()
       : undefined;
-  const activeOnly = req.query.activeOnly === "true";
+  const departmentId =
+    typeof res.locals.validatedQuery.departmentId === "string"
+      ? res.locals.validatedQuery.departmentId.trim()
+      : undefined;
+  const activeOnly = res.locals.validatedQuery.activeOnly === "true";
 
   const rows = await service.listCostCenters(companyId, {
     search,
     activeOnly,
     departmentId,
+    pagination: optionalPagination(res.locals.validatedQuery),
   });
   ok(res, rows);
 }
 
 export async function create(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const data = parseBody(createCostCenterSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const data = req.body;
 
   const record = await service.createCostCenter(companyId, data);
   created(res, record);
 }
 
 export async function update(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const data = parseBody(updateCostCenterSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const data = req.body;
 
   const record = await service.updateCostCenter(
     companyId,
-    String(req.params.id),
-    data
+    String(res.locals.validatedParams?.id),
+    data,
   );
   ok(res, record);
 }
 
 export async function remove(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
+  const companyId = res.locals.companyId;
   const record = await service.deleteCostCenter(
     companyId,
-    String(req.params.id)
+    String(res.locals.validatedParams?.id),
   );
   ok(res, record);
 }

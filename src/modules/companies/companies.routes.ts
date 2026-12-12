@@ -1,80 +1,159 @@
 import { Router } from "express";
+import { auditMutations } from "../../middleware/audit";
+import { z } from "zod";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+  listQuerySchema,
+} from "../../shared/validation/validate";
+import * as schema from "./companies.schema";
+import { updateAccountingSettingsSchema } from "./accounting-settings.service";
 import {
   requireAuth,
   requireCompany,
-  requireRole,
+  requirePermission,
   requireSuperAdmin,
 } from "../../middleware/auth";
 import * as controller from "./companies.controller";
 
 const router = Router();
 
-router.use(requireAuth);
+router.use(requireAuth, auditMutations("companies"));
 
 // Super-admin & user-level routes (no x-company-id required)
-router.get("/stats", requireSuperAdmin, controller.getStats);
-router.get("/", controller.listMyCompanies);
-router.post("/", requireSuperAdmin, controller.create);
-router.put("/:id", requireSuperAdmin, controller.updateById);
-router.patch("/:id/status", requireSuperAdmin, controller.setStatus);
-router.post("/:id/invitations", requireSuperAdmin, controller.inviteAsSuperAdmin);
-router.post("/invitations/:token/accept", controller.acceptInvitation);
+router.get(
+  "/stats",
+  validateQuery(listQuerySchema),
+  requireSuperAdmin,
+  controller.getStats,
+);
+router.get("/", validateQuery(listQuerySchema), controller.listMyCompanies);
+router.post(
+  "/",
+  requireSuperAdmin,
+  validateBody(schema.createCompanySchema),
+  controller.create,
+);
+router.put(
+  "/:id",
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requireSuperAdmin,
+  validateBody(schema.updateCompanySchema),
+  controller.updateById,
+);
+router.patch(
+  "/:id/status",
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requireSuperAdmin,
+  validateBody(schema.updateCompanyStatusSchema),
+  controller.setStatus,
+);
+router.post(
+  "/:id/invitations",
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requireSuperAdmin,
+  validateBody(schema.createInvitationSchema),
+  controller.inviteAsSuperAdmin,
+);
+router.post(
+  "/invitations/:token/accept",
+  validateParams(z.object({ token: z.string().trim().min(1) })),
+  controller.acceptInvitation,
+);
 
 // Company-scoped routes (require active company membership)
-router.get("/current", requireCompany, controller.getCurrent);
+router.get(
+  "/current",
+  validateQuery(listQuerySchema),
+  requireCompany,
+  controller.getCurrent,
+);
 router.put(
   "/current",
   requireCompany,
-  requireRole("owner", "admin"),
-  controller.updateCurrent
+  requirePermission("company:update"),
+  validateBody(schema.updateCompanySchema),
+  controller.updateCurrent,
 );
 
 router.get(
   "/accounting-settings",
+  validateQuery(listQuerySchema),
   requireCompany,
-  controller.getCompanyAccountingSettings
+  controller.getCompanyAccountingSettings,
 );
 router.put(
   "/accounting-settings",
   requireCompany,
-  requireRole("owner", "admin", "accounts"),
-  controller.updateCompanyAccountingSettings
+  requirePermission("accounting:update"),
+  validateBody(updateAccountingSettingsSchema),
+  controller.updateCompanyAccountingSettings,
 );
 
-router.get("/members", requireCompany, controller.listMembers);
+router.get(
+  "/members",
+  validateQuery(listQuerySchema),
+  requireCompany,
+  controller.listMembers,
+);
 router.put(
   "/members/:memberId",
+  validateParams(z.object({ memberId: z.string().trim().min(1) })),
   requireCompany,
-  requireRole("owner", "admin"),
-  controller.updateMember
+  requirePermission("members:manage"),
+  validateBody(schema.updateMemberSchema),
+  controller.updateMember,
 );
 
 router.get(
   "/invitations",
+  validateQuery(listQuerySchema),
   requireCompany,
-  requireRole("owner", "admin"),
-  controller.listInvitations
+  requirePermission("members:manage"),
+  controller.listInvitations,
 );
 router.post(
   "/invitations",
   requireCompany,
-  requireRole("owner", "admin"),
-  controller.createInvitation
+  requirePermission("members:manage"),
+  validateBody(schema.createInvitationSchema),
+  controller.createInvitation,
 );
 router.delete(
   "/invitations/:id",
+  validateParams(z.object({ id: z.string().trim().min(1) })),
   requireCompany,
-  requireRole("owner", "admin"),
-  controller.revokeInvitation
+  requirePermission("members:manage"),
+  controller.revokeInvitation,
 );
 
 // Super-admin company detail & direct user management (kept after static routes)
-router.get("/:id", requireSuperAdmin, controller.getById);
-router.post("/:id/users", requireSuperAdmin, controller.createUserAsSuperAdmin);
+router.get(
+  "/:id",
+  validateQuery(listQuerySchema),
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requireSuperAdmin,
+  controller.getById,
+);
+router.post(
+  "/:id/users",
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requireSuperAdmin,
+  validateBody(schema.createCompanyUserSchema),
+  controller.createUserAsSuperAdmin,
+);
 router.put(
   "/:id/users/:memberId",
+  validateParams(
+    z.object({
+      id: z.string().trim().min(1),
+      memberId: z.string().trim().min(1),
+    }),
+  ),
   requireSuperAdmin,
-  controller.updateUserAsSuperAdmin
+  validateBody(schema.updateMemberSchema),
+  controller.updateUserAsSuperAdmin,
 );
 
 export default router;

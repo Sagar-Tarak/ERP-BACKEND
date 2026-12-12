@@ -1,9 +1,10 @@
 import type { Request, Response, NextFunction } from "express";
-import { and, eq } from "drizzle-orm";
 import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../lib/auth";
-import { db } from "../db";
-import { companies, companyUsers } from "../db/schema/tenants";
+import { prisma } from "../db/prisma";
+import { env } from "../config/env";
+import { fail } from "../shared/http/response";
+import { setRequestContextValues } from "../shared/context/request-context";
 
 export type CompanyRole =
   | "owner"
@@ -20,19 +21,20 @@ export type CompanyRole =
 export async function requireAuth(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   const session = await auth.api.getSession({
     headers: fromNodeHeaders(req.headers),
   });
 
   if (!session) {
-    res.status(401).json({ error: "Unauthorized" });
+    fail(res, 401, "Unauthorized");
     return;
   }
 
   res.locals.user = session.user;
   res.locals.session = session.session;
+  setRequestContextValues({ userId: session.user.id });
   next();
 }
 
@@ -40,64 +42,71 @@ export async function requireAuth(
  * Verifies `x-company-id` header (or `companyId` query) and confirms the
  * authenticated user is an active member of that company.
  */
-export async function requireCompany(
-  req: Request,
-  res: Response,
-  next: NextFunction
+type Membership = {
+  role: CompanyRole;
+  isActive: boolean;
+  companies: { isActive: boolean; timezone: string };
+};
+
+export function createRequireCompany(
+  findMembership: (
+    companyId: string,
+    userId: string,
+  ) => Promise<Membership | null>,
 ) {
-  const user = res.locals.user as { id: string } | undefined;
-  if (!user) {
-    res.status(401).json({ error: "Unauthorized" });
-    return;
-  }
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const user = res.locals.user;
+    if (!user) {
+      fail(res, 401, "Unauthorized");
+      return;
+    }
 
-  const headerVal = req.headers["x-company-id"];
-  const queryVal = req.query.companyId;
-  const companyId =
-    typeof headerVal === "string" && headerVal.trim()
-      ? headerVal.trim()
-      : typeof queryVal === "string" && queryVal.trim()
-        ? queryVal.trim()
-        : null;
+    const headerVal = req.headers["x-company-id"];
+    const queryVal = req.query.companyId;
+    const companyId =
+      typeof headerVal === "string" && headerVal.trim()
+        ? headerVal.trim()
+        : typeof queryVal === "string" && queryVal.trim()
+          ? queryVal.trim()
+          : null;
 
-  if (!companyId) {
-    res.status(400).json({ error: "Missing x-company-id header" });
-    return;
-  }
+    if (!companyId) {
+      fail(res, 400, "Missing x-company-id header");
+      return;
+    }
 
-  const [membership] = await db
-    .select({
-      role: companyUsers.role,
-      isActive: companyUsers.isActive,
-      companyActive: companies.isActive,
-    })
-    .from(companyUsers)
-    .innerJoin(companies, eq(companies.id, companyUsers.companyId))
-    .where(
-      and(
-        eq(companyUsers.companyId, companyId),
-        eq(companyUsers.userId, user.id)
-      )
-    )
-    .limit(1);
+    const membership = await findMembership(companyId, user.id);
 
-  if (!membership || !membership.isActive || !membership.companyActive) {
-    res.status(403).json({ error: "Forbidden: no active access to this company" });
-    return;
-  }
+    if (!membership || !membership.isActive || !membership.companies.isActive) {
+      fail(res, 403, "Forbidden: no active access to this company");
+      return;
+    }
 
-  res.locals.companyId = companyId;
-  res.locals.companyRole = membership.role as CompanyRole;
-  next();
+    res.locals.companyId = companyId;
+    res.locals.companyRole = membership.role;
+    setRequestContextValues({
+      companyId,
+      companyRole: membership.role,
+      timezone: membership.companies.timezone,
+    });
+    next();
+  };
 }
+
+export const requireCompany = createRequireCompany((companyId, userId) =>
+  prisma.companyUsers.findFirst({
+    where: { companyId, userId },
+    select: {
+      role: true,
+      isActive: true,
+      companies: { select: { isActive: true, timezone: true } },
+    },
+  }),
+);
 
 export function isSuperAdminEmail(email?: string | null): boolean {
   if (!email) return false;
-  const list = (process.env.SUPER_ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return list.includes(email.toLowerCase());
+  return env.SUPER_ADMIN_EMAILS.has(email.toLowerCase());
 }
 
 /**
@@ -106,24 +115,165 @@ export function isSuperAdminEmail(email?: string | null): boolean {
 export function requireSuperAdmin(
   _req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
-  const user = res.locals.user as { email?: string } | undefined;
+  const user = res.locals.user;
   if (!user || !isSuperAdminEmail(user.email)) {
-    res.status(403).json({ error: "Forbidden: super admin access required" });
+    fail(res, 403, "Forbidden: super admin access required");
     return;
   }
   next();
 }
 
-/**
- * Role guard — must be used after `requireCompany`.
- */
-export function requireRole(...allowedRoles: CompanyRole[]) {
+export const ROLE_PERMISSIONS: Record<CompanyRole, string[]> = {
+  owner: [
+    "company:read",
+    "company:update",
+    "members:manage",
+    "accounting:update",
+    "masters:inventory:write",
+    "masters:inventory:delete",
+    "masters:finance:write",
+    "masters:finance:delete",
+    "masters:accounts:write",
+    "masters:warehouse:write",
+    "masters:read",
+    "masters:create",
+    "masters:update",
+    "masters:delete",
+    "code_config:read",
+    "code_config:update",
+    "pr:read",
+    "pr:create",
+    "pr:update",
+    "rfq:read",
+    "rfq:create",
+    "rfq:update",
+    "po:read",
+    "po:create",
+    "po:update",
+    "po:approve",
+    "grn:read",
+    "grn:create",
+    "grn:update",
+    "invoices:read",
+    "invoices:create",
+    "payments:read",
+    "payments:create",
+  ],
+  admin: [
+    "company:read",
+    "company:update",
+    "members:manage",
+    "accounting:update",
+    "masters:inventory:write",
+    "masters:inventory:delete",
+    "masters:finance:write",
+    "masters:finance:delete",
+    "masters:accounts:write",
+    "masters:warehouse:write",
+    "masters:read",
+    "masters:create",
+    "masters:update",
+    "masters:delete",
+    "code_config:read",
+    "code_config:update",
+    "pr:read",
+    "pr:create",
+    "pr:update",
+    "rfq:read",
+    "rfq:create",
+    "rfq:update",
+    "po:read",
+    "po:create",
+    "po:update",
+    "po:approve",
+    "grn:read",
+    "grn:create",
+    "grn:update",
+    "invoices:read",
+    "invoices:create",
+    "payments:read",
+    "payments:create",
+  ],
+  purchase_manager: [
+    "company:read",
+    "code_config:read",
+    "masters:inventory:write",
+    "masters:inventory:delete",
+    "masters:finance:write",
+    "masters:warehouse:write",
+    "masters:read",
+    "masters:create",
+    "masters:update",
+    "pr:read",
+    "pr:create",
+    "pr:update",
+    "rfq:read",
+    "rfq:create",
+    "rfq:update",
+    "po:read",
+    "po:create",
+    "po:update",
+    "po:approve",
+  ],
+  purchase_officer: [
+    "company:read",
+    "code_config:read",
+    "masters:inventory:write",
+    "masters:read",
+    "pr:read",
+    "pr:create",
+    "pr:update",
+    "rfq:read",
+    "rfq:create",
+    "rfq:update",
+    "po:read",
+    "po:create",
+  ],
+  store_keeper: [
+    "company:read",
+    "code_config:read",
+    "masters:read",
+    "masters:warehouse:write",
+    "po:read",
+    "grn:read",
+    "grn:create",
+    "grn:update",
+  ],
+  accounts: [
+    "company:read",
+    "code_config:read",
+    "masters:read",
+    "accounting:update",
+    "masters:finance:write",
+    "masters:finance:delete",
+    "masters:accounts:write",
+    "po:read",
+    "grn:read",
+    "invoices:read",
+    "invoices:create",
+    "payments:read",
+    "payments:create",
+  ],
+  viewer: [
+    "company:read",
+    "code_config:read",
+    "masters:read",
+    "pr:read",
+    "rfq:read",
+    "po:read",
+    "grn:read",
+    "invoices:read",
+    "payments:read",
+  ],
+};
+
+export function requirePermission(permission: string) {
   return (_req: Request, res: Response, next: NextFunction) => {
-    const role = res.locals.companyRole as CompanyRole | undefined;
-    if (!role || !allowedRoles.includes(role)) {
-      res.status(403).json({ error: "Forbidden: insufficient role permissions" });
+    const role = res.locals.companyRole;
+    if (!role || !ROLE_PERMISSIONS[role]?.includes(permission)) {
+      fail(res, 403, "Forbidden: insufficient role permissions");
       return;
     }
     next();

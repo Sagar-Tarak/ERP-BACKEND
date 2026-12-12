@@ -1,0 +1,61 @@
+model attachments {
+  id         String                 @id
+  companyId  String                 @map("company_id")
+  entityType attachment_entity_type @map("entity_type")
+  entityId   String                 @map("entity_id")
+  fileName   String                 @map("file_name")
+  fileUrl    String                 @map("file_url")
+  mimeType   String?                @map("mime_type")
+  fileSize   Int?                   @map("file_size")
+  uploadedBy String                 @map("uploaded_by")
+  createdAt  DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  companies  companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "attachments_company_id_companies_id_fkey")
+  users      users                  @relation(fields: [uploadedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "attachments_uploaded_by_users_id_fkey")
+
+  @@index([companyId], map: "attachments_company_idx")
+  @@index([companyId, entityType, entityId], map: "attachments_entity_idx")
+}
+
+model notifications {
+  id         String            @id
+  companyId  String            @map("company_id")
+  userId     String            @map("user_id")
+  type       notification_type
+  title      String
+  message    String
+  entityType String?           @map("entity_type")
+  entityId   String?           @map("entity_id")
+  isRead     Boolean           @default(false) @map("is_read")
+  readAt     DateTime?         @map("read_at") @db.Timestamp(6)
+  payload    Json?
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamp(6)
+  companies  companies         @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "notifications_company_id_companies_id_fkey")
+  users      users             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "notifications_user_id_users_id_fkey")
+
+  @@index([createdAt])
+  @@index([companyId, userId, isRead], map: "notifications_user_unread_idx")
+}
+
+enum attachment_entity_type {
+  PR
+  RFQ
+  QUOTATION
+  PO
+  GRN
+  INV
+  PAY
+  RET
+  SUPPLIER
+  ITEM
+}
+
+enum notification_type {
+  approval_requested
+  approval_approved
+  approval_rejected
+  po_sent
+  grn_received
+  invoice_overdue
+  invitation_received
+  system
+}

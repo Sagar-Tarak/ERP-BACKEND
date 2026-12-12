@@ -8,7 +8,10 @@ export const createPlanSchema = z.object({
     .min(2)
     .max(60)
     .toLowerCase()
-    .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens"),
+    .regex(
+      /^[a-z0-9-]+$/,
+      "Slug can only contain lowercase letters, numbers, and hyphens",
+    ),
   description: z.string().trim().max(300).optional(),
   monthlyPrice: z.coerce.number().min(0).default(0),
   yearlyPrice: z.coerce.number().min(0).default(0),
@@ -36,7 +39,10 @@ export const createFeatureSchema = z.object({
     .min(2)
     .max(80)
     .toLowerCase()
-    .regex(/^[a-z0-9_]+$/, "Key can only contain lowercase letters, numbers, and underscores"),
+    .regex(
+      /^[a-z0-9_]+$/,
+      "Key can only contain lowercase letters, numbers, and underscores",
+    ),
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(300).optional(),
   category: z.enum(["purchase", "finance", "admin"]).default("purchase"),
@@ -54,4 +60,6 @@ export type CreatePlanInput = z.infer<typeof createPlanSchema>;
 export type UpdatePlanInput = z.infer<typeof updatePlanSchema>;
 export type AssignSubscriptionInput = z.infer<typeof assignSubscriptionSchema>;
 export type CreateFeatureInput = z.infer<typeof createFeatureSchema>;
-export type UpsertFeatureOverrideInput = z.infer<typeof upsertFeatureOverrideSchema>;
+export type UpsertFeatureOverrideInput = z.infer<
+  typeof upsertFeatureOverrideSchema
+>;

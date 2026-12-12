@@ -1,0 +1,316 @@
+model accountGroups {
+  id                 String           @id
+  companyId          String           @map("company_id")
+  code               String
+  name               String
+  nature             account_nature
+  parentId           String?          @map("parent_id")
+  isSystem           Boolean          @default(false) @map("is_system")
+  description        String?
+  isActive           Boolean          @default(true) @map("is_active")
+  createdBy          String?          @map("created_by")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime         @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt          DateTime?        @map("deleted_at") @db.Timestamp(6)
+  companies          companies        @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "account_groups_company_id_companies_id_fkey")
+  users              users?           @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "account_groups_created_by_users_id_fkey")
+  accountGroups      accountGroups?   @relation("account_groupsToaccount_groups", fields: [parentId], references: [id], onUpdate: NoAction, map: "account_groups_parent_id_account_groups_id_fkey")
+  otherAccountGroups accountGroups[]  @relation("account_groupsToaccount_groups")
+  ledgerAccounts     ledgerAccounts[]
+
+  @@unique([companyId, code], map: "account_groups_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@index([companyId], map: "account_groups_company_idx")
+  @@index([parentId], map: "account_groups_parent_idx")
+  @@map("account_groups")
+}
+
+model accountLedgerEntries {
+  id              String          @id
+  companyId       String          @map("company_id")
+  voucherId       String          @map("voucher_id")
+  voucherEntryId  String          @map("voucher_entry_id")
+  ledgerAccountId String          @map("ledger_account_id")
+  financialYearId String?         @map("financial_year_id")
+  postingDate     DateTime        @map("posting_date") @db.Timestamp(6)
+  debitAmount     Decimal         @default(0) @map("debit_amount") @db.Decimal(15, 4)
+  creditAmount    Decimal         @default(0) @map("credit_amount") @db.Decimal(15, 4)
+  partyType       party_type?     @map("party_type")
+  partyId         String?         @map("party_id")
+  departmentId    String?         @map("department_id")
+  costCenterId    String?         @map("cost_center_id")
+  narration       String?
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamp(6)
+  companies       companies       @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "account_ledger_entries_company_id_companies_id_fkey")
+  costCenters     costCenters?    @relation(fields: [costCenterId], references: [id], onUpdate: NoAction, map: "account_ledger_entries_cost_center_id_cost_centers_id_fkey")
+  departments     departments?    @relation(fields: [departmentId], references: [id], onUpdate: NoAction, map: "account_ledger_entries_department_id_departments_id_fkey")
+  financialYears  financialYears? @relation(fields: [financialYearId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "account_ledger_entries_sPnXgvETDEGd_fkey")
+  ledgerAccounts  ledgerAccounts  @relation(fields: [ledgerAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "account_ledger_entries_u8SzcBnVqqUB_fkey")
+  voucherEntries  voucherEntries  @relation(fields: [voucherEntryId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "account_ledger_entries_voucher_entry_id_voucher_entries_id_fkey")
+  vouchers        vouchers        @relation(fields: [voucherId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "account_ledger_entries_voucher_id_vouchers_id_fkey")
+
+  @@index([companyId, ledgerAccountId, postingDate], map: "ale_company_ledger_date_idx")
+  @@index([companyId, partyType, partyId, postingDate], map: "ale_company_party_date_idx")
+  @@index([voucherId], map: "ale_voucher_idx")
+  @@map("account_ledger_entries")
+}
+
+model bankAccounts {
+  id                        String                      @id
+  companyId                 String                      @map("company_id")
+  code                      String
+  accountName               String                      @map("account_name")
+  bankName                  String                      @map("bank_name")
+  accountNumber             String                      @map("account_number")
+  ifscCode                  String?                     @map("ifsc_code")
+  swiftCode                 String?                     @map("swift_code")
+  branch                    String?
+  ledgerAccountId           String                      @map("ledger_account_id")
+  isDefault                 Boolean                     @default(false) @map("is_default")
+  isActive                  Boolean                     @default(true) @map("is_active")
+  createdBy                 String?                     @map("created_by")
+  createdAt                 DateTime                    @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                 DateTime                    @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt                 DateTime?                   @map("deleted_at") @db.Timestamp(6)
+  companies                 companies                   @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "bank_accounts_company_id_companies_id_fkey")
+  users                     users?                      @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "bank_accounts_created_by_users_id_fkey")
+  ledgerAccounts            ledgerAccounts              @relation(fields: [ledgerAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "bank_accounts_ledger_account_id_ledger_accounts_id_fkey")
+  companyAccountingSettings companyAccountingSettings[]
+  payments                  payments[]
+
+  @@unique([companyId, code], map: "bank_accounts_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId], map: "bank_accounts_one_default_per_company", where: raw("(is_default = true AND deleted_at IS NULL)"))
+  @@index([companyId], map: "bank_accounts_company_idx")
+  @@map("bank_accounts")
+}
+
+model companyAccountingSettings {
+  id                                                                                    String          @id
+  companyId                                                                             String          @unique @map("company_id")
+  defaultPayableAccountId                                                               String?         @map("default_payable_account_id")
+  defaultPurchaseAccountId                                                              String?         @map("default_purchase_account_id")
+  defaultPurchaseReturnAccountId                                                        String?         @map("default_purchase_return_account_id")
+  defaultInputTaxAccountId                                                              String?         @map("default_input_tax_account_id")
+  defaultCashAccountId                                                                  String?         @map("default_cash_account_id")
+  defaultBankAccountId                                                                  String?         @map("default_bank_account_id")
+  retainedEarningsAccountId                                                             String?         @map("retained_earnings_account_id")
+  roundOffAccountId                                                                     String?         @map("round_off_account_id")
+  updatedBy                                                                             String?         @map("updated_by")
+  createdAt                                                                             DateTime        @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                                                                             DateTime        @default(now()) @map("updated_at") @db.Timestamp(6)
+  bankAccounts                                                                          bankAccounts?   @relation(fields: [defaultBankAccountId], references: [id], onUpdate: NoAction, map: "company_accounting_settings_AASQqLLRuFd6_fkey")
+  ledgerAccountsCompanyAccountingSettingsRetainedEarningsAccountIdToledgerAccounts      ledgerAccounts? @relation("company_accounting_settings_retained_earnings_account_idToledger_accounts", fields: [retainedEarningsAccountId], references: [id], onUpdate: NoAction, map: "company_accounting_settings_FEiiNHPC97SJ_fkey")
+  ledgerAccountsCompanyAccountingSettingsDefaultPurchaseReturnAccountIdToledgerAccounts ledgerAccounts? @relation("company_accounting_settings_default_purchase_return_account_idToledger_accounts", fields: [defaultPurchaseReturnAccountId], references: [id], onUpdate: NoAction, map: "company_accounting_settings_IutIK8vDyMHv_fkey")
+  ledgerAccountsCompanyAccountingSettingsDefaultCashAccountIdToledgerAccounts           ledgerAccounts? @relation("company_accounting_settings_default_cash_account_idToledger_accounts", fields: [defaultCashAccountId], references: [id], onUpdate: NoAction, map: "company_accounting_settings_bI309TWxHjem_fkey")
+  ledgerAccountsCompanyAccountingSettingsDefaultPurchaseAccountIdToledgerAccounts       ledgerAccounts? @relation("company_accounting_settings_default_purchase_account_idToledger_accounts", fields: [defaultPurchaseAccountId], references: [id], onUpdate: NoAction, map: "company_accounting_settings_caiPnkzr8Oui_fkey")
+  companies                                                                             companies       @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "company_accounting_settings_company_id_companies_id_fkey")
+  ledgerAccountsCompanyAccountingSettingsDefaultPayableAccountIdToledgerAccounts        ledgerAccounts? @relation("company_accounting_settings_default_payable_account_idToledger_accounts", fields: [defaultPayableAccountId], references: [id], onUpdate: NoAction, map: "company_accounting_settings_sewuBuRo37dr_fkey")
+  ledgerAccountsCompanyAccountingSettingsDefaultInputTaxAccountIdToledgerAccounts       ledgerAccounts? @relation("company_accounting_settings_default_input_tax_account_idToledger_accounts", fields: [defaultInputTaxAccountId], references: [id], onUpdate: NoAction, map: "company_accounting_settings_tknMfKeLBJv9_fkey")
+  ledgerAccountsCompanyAccountingSettingsRoundOffAccountIdToledgerAccounts              ledgerAccounts? @relation("company_accounting_settings_round_off_account_idToledger_accounts", fields: [roundOffAccountId], references: [id], onUpdate: NoAction, map: "company_accounting_settings_uZTFHk7ta0OB_fkey")
+  users                                                                                 users?          @relation(fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "company_accounting_settings_updated_by_users_id_fkey")
+
+  @@map("company_accounting_settings")
+}
+
+model financialPeriods {
+  id              String         @id
+  companyId       String         @map("company_id")
+  financialYearId String         @map("financial_year_id")
+  periodNumber    Int            @map("period_number")
+  name            String
+  startDate       DateTime       @map("start_date") @db.Timestamp(6)
+  endDate         DateTime       @map("end_date") @db.Timestamp(6)
+  isLocked        Boolean        @default(false) @map("is_locked")
+  lockedBy        String?        @map("locked_by")
+  lockedAt        DateTime?      @map("locked_at") @db.Timestamp(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime       @default(now()) @map("updated_at") @db.Timestamp(6)
+  companies       companies      @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "financial_periods_company_id_companies_id_fkey")
+  financialYears  financialYears @relation(fields: [financialYearId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "financial_periods_financial_year_id_financial_years_id_fkey")
+  users           users?         @relation(fields: [lockedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "financial_periods_locked_by_users_id_fkey")
+  vouchers        vouchers[]
+
+  @@unique([financialYearId, periodNumber], map: "financial_periods_fy_num_uniq")
+  @@index([financialYearId], map: "financial_periods_fy_idx")
+  @@map("financial_periods")
+}
+
+model financialYears {
+  id                                  String                 @id
+  companyId                           String                 @map("company_id")
+  name                                String
+  startDate                           DateTime               @map("start_date") @db.Timestamp(6)
+  endDate                             DateTime               @map("end_date") @db.Timestamp(6)
+  isActive                            Boolean                @default(false) @map("is_active")
+  isLocked                            Boolean                @default(false) @map("is_locked")
+  isClosed                            Boolean                @default(false) @map("is_closed")
+  lockedBy                            String?                @map("locked_by")
+  lockedAt                            DateTime?              @map("locked_at") @db.Timestamp(6)
+  closedBy                            String?                @map("closed_by")
+  closedAt                            DateTime?              @map("closed_at") @db.Timestamp(6)
+  createdBy                           String?                @map("created_by")
+  createdAt                           DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                           DateTime               @default(now()) @map("updated_at") @db.Timestamp(6)
+  accountLedgerEntries                accountLedgerEntries[]
+  financialPeriods                    financialPeriods[]
+  usersFinancialYearsClosedByTousers  users?                 @relation("financial_years_closed_byTousers", fields: [closedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "financial_years_closed_by_users_id_fkey")
+  companies                           companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "financial_years_company_id_companies_id_fkey")
+  usersFinancialYearsCreatedByTousers users?                 @relation("financial_years_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "financial_years_created_by_users_id_fkey")
+  usersFinancialYearsLockedByTousers  users?                 @relation("financial_years_locked_byTousers", fields: [lockedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "financial_years_locked_by_users_id_fkey")
+  vouchers                            vouchers[]
+
+  @@unique([companyId, name], map: "financial_years_company_name_uniq")
+  @@index([companyId], map: "financial_years_company_idx")
+  @@map("financial_years")
+}
+
+model ledgerAccounts {
+  id                                                                                               String                      @id
+  companyId                                                                                        String                      @map("company_id")
+  code                                                                                             String
+  name                                                                                             String
+  groupId                                                                                          String                      @map("group_id")
+  nature                                                                                           account_nature
+  isSystem                                                                                         Boolean                     @default(false) @map("is_system")
+  openingBalance                                                                                   Decimal                     @default(0) @map("opening_balance") @db.Decimal(15, 4)
+  openingBalanceType                                                                               balance_type                @default(debit) @map("opening_balance_type")
+  description                                                                                      String?
+  isActive                                                                                         Boolean                     @default(true) @map("is_active")
+  createdBy                                                                                        String?                     @map("created_by")
+  createdAt                                                                                        DateTime                    @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                                                                                        DateTime                    @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt                                                                                        DateTime?                   @map("deleted_at") @db.Timestamp(6)
+  accountLedgerEntries                                                                             accountLedgerEntries[]
+  bankAccounts                                                                                     bankAccounts[]
+  companyAccountingSettingsCompanyAccountingSettingsRetainedEarningsAccountIdToledgerAccounts      companyAccountingSettings[] @relation("company_accounting_settings_retained_earnings_account_idToledger_accounts")
+  companyAccountingSettingsCompanyAccountingSettingsDefaultPurchaseReturnAccountIdToledgerAccounts companyAccountingSettings[] @relation("company_accounting_settings_default_purchase_return_account_idToledger_accounts")
+  companyAccountingSettingsCompanyAccountingSettingsDefaultCashAccountIdToledgerAccounts           companyAccountingSettings[] @relation("company_accounting_settings_default_cash_account_idToledger_accounts")
+  companyAccountingSettingsCompanyAccountingSettingsDefaultPurchaseAccountIdToledgerAccounts       companyAccountingSettings[] @relation("company_accounting_settings_default_purchase_account_idToledger_accounts")
+  companyAccountingSettingsCompanyAccountingSettingsDefaultPayableAccountIdToledgerAccounts        companyAccountingSettings[] @relation("company_accounting_settings_default_payable_account_idToledger_accounts")
+  companyAccountingSettingsCompanyAccountingSettingsDefaultInputTaxAccountIdToledgerAccounts       companyAccountingSettings[] @relation("company_accounting_settings_default_input_tax_account_idToledger_accounts")
+  companyAccountingSettingsCompanyAccountingSettingsRoundOffAccountIdToledgerAccounts              companyAccountingSettings[] @relation("company_accounting_settings_round_off_account_idToledger_accounts")
+  items                                                                                            items[]
+  companies                                                                                        companies                   @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "ledger_accounts_company_id_companies_id_fkey")
+  users                                                                                            users?                      @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ledger_accounts_created_by_users_id_fkey")
+  accountGroups                                                                                    accountGroups               @relation(fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ledger_accounts_group_id_account_groups_id_fkey")
+  suppliers                                                                                        suppliers[]
+  taxRates                                                                                         taxRates[]
+  voucherEntries                                                                                   voucherEntries[]
+
+  @@unique([companyId, code], map: "ledger_accounts_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@index([companyId], map: "ledger_accounts_company_idx")
+  @@index([groupId], map: "ledger_accounts_group_idx")
+  @@map("ledger_accounts")
+}
+
+model voucherEntries {
+  id                   String                 @id
+  voucherId            String                 @map("voucher_id")
+  companyId            String                 @map("company_id")
+  ledgerAccountId      String                 @map("ledger_account_id")
+  debitAmount          Decimal                @default(0) @map("debit_amount") @db.Decimal(15, 4)
+  creditAmount         Decimal                @default(0) @map("credit_amount") @db.Decimal(15, 4)
+  partyType            party_type?            @map("party_type")
+  partyId              String?                @map("party_id")
+  departmentId         String?                @map("department_id")
+  costCenterId         String?                @map("cost_center_id")
+  description          String?
+  sortOrder            Int                    @default(0) @map("sort_order")
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  accountLedgerEntries accountLedgerEntries[]
+  companies            companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "voucher_entries_company_id_companies_id_fkey")
+  costCenters          costCenters?           @relation(fields: [costCenterId], references: [id], onUpdate: NoAction, map: "voucher_entries_cost_center_id_cost_centers_id_fkey")
+  departments          departments?           @relation(fields: [departmentId], references: [id], onUpdate: NoAction, map: "voucher_entries_department_id_departments_id_fkey")
+  ledgerAccounts       ledgerAccounts         @relation(fields: [ledgerAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "voucher_entries_ledger_account_id_ledger_accounts_id_fkey")
+  vouchers             vouchers               @relation(fields: [voucherId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "voucher_entries_voucher_id_vouchers_id_fkey")
+
+  @@index([companyId, ledgerAccountId], map: "voucher_entries_ledger_idx")
+  @@index([companyId, partyType, partyId], map: "voucher_entries_party_idx")
+  @@index([voucherId], map: "voucher_entries_voucher_idx")
+  @@map("voucher_entries")
+}
+
+model vouchers {
+  id                              String                 @id
+  companyId                       String                 @map("company_id")
+  voucherNumber                   String                 @map("voucher_number")
+  voucherType                     voucher_type           @map("voucher_type")
+  voucherDate                     DateTime               @default(now()) @map("voucher_date") @db.Timestamp(6)
+  financialYearId                 String?                @map("financial_year_id")
+  financialPeriodId               String?                @map("financial_period_id")
+  status                          voucher_status         @default(draft)
+  isSystemGenerated               Boolean                @default(false) @map("is_system_generated")
+  idempotencyKey                  String?                @map("idempotency_key")
+  isReversal                      Boolean                @default(false) @map("is_reversal")
+  reversalOfId                    String?                @map("reversal_of_id")
+  referenceType                   String?                @map("reference_type")
+  referenceId                     String?                @map("reference_id")
+  referenceNumber                 String?                @map("reference_number")
+  narration                       String?
+  totalDebit                      Decimal                @default(0) @map("total_debit") @db.Decimal(15, 4)
+  totalCredit                     Decimal                @default(0) @map("total_credit") @db.Decimal(15, 4)
+  postedBy                        String?                @map("posted_by")
+  postedAt                        DateTime?              @map("posted_at") @db.Timestamp(6)
+  cancelledBy                     String?                @map("cancelled_by")
+  cancelledAt                     DateTime?              @map("cancelled_at") @db.Timestamp(6)
+  cancelReason                    String?                @map("cancel_reason")
+  createdBy                       String                 @map("created_by")
+  updatedBy                       String?                @map("updated_by")
+  createdAt                       DateTime               @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                       DateTime               @default(now()) @map("updated_at") @db.Timestamp(6)
+  accountLedgerEntries            accountLedgerEntries[]
+  payments                        payments[]
+  purchaseInvoices                purchaseInvoices[]
+  purchaseReturns                 purchaseReturns[]
+  voucherEntries                  voucherEntries[]
+  usersVouchersCancelledByTousers users?                 @relation("vouchers_cancelled_byTousers", fields: [cancelledBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vouchers_cancelled_by_users_id_fkey")
+  companies                       companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "vouchers_company_id_companies_id_fkey")
+  usersVouchersCreatedByTousers   users                  @relation("vouchers_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vouchers_created_by_users_id_fkey")
+  financialPeriods                financialPeriods?      @relation(fields: [financialPeriodId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vouchers_financial_period_id_financial_periods_id_fkey")
+  financialYears                  financialYears?        @relation(fields: [financialYearId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vouchers_financial_year_id_financial_years_id_fkey")
+  usersVouchersPostedByTousers    users?                 @relation("vouchers_posted_byTousers", fields: [postedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vouchers_posted_by_users_id_fkey")
+  vouchers                        vouchers?              @relation("vouchersTovouchers", fields: [reversalOfId], references: [id], onUpdate: NoAction, map: "vouchers_reversal_of_id_vouchers_id_fkey")
+  otherVouchers                   vouchers[]             @relation("vouchersTovouchers")
+  usersVouchersUpdatedByTousers   users?                 @relation("vouchers_updated_byTousers", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "vouchers_updated_by_users_id_fkey")
+
+  @@unique([companyId, idempotencyKey], map: "vouchers_company_idempotency_uniq", where: raw("(idempotency_key IS NOT NULL)"))
+  @@unique([companyId, voucherNumber], map: "vouchers_company_number_uniq")
+  @@index([companyId], map: "vouchers_company_idx")
+  @@index([companyId, referenceType, referenceId], map: "vouchers_reference_idx")
+  @@index([companyId, status], map: "vouchers_status_idx")
+  @@index([companyId, voucherType, voucherDate], map: "vouchers_type_date_idx")
+}
+
+enum account_nature {
+  asset
+  liability
+  equity
+  income
+  expense
+}
+
+enum balance_type {
+  debit
+  credit
+}
+
+enum party_type {
+  supplier
+  customer
+  employee
+  other
+}
+
+enum voucher_status {
+  draft
+  posted
+  cancelled
+}
+
+enum voucher_type {
+  purchase
+  payment
+  debit_note
+  journal
+  contra
+  receipt
+}

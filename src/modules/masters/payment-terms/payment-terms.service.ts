@@ -1,6 +1,6 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
-import { db } from "../../../db";
-import { paymentTerms } from "../../../db/schema/masters";
+import { findTenantRecordOrThrow } from "../../../shared/db/tenant-guard";
+import { prisma } from "../../../db/prisma";
+import type { Prisma, paymentTerms } from "../../../generated/prisma/client";
 import { buildSearchFilter } from "../../../shared/db/query-helpers";
 import { AppError } from "../../../shared/http/errors";
 import type {
@@ -10,117 +10,122 @@ import type {
 
 export async function listPaymentTerms(
   companyId: string,
-  opts: { search?: string; activeOnly?: boolean }
+  opts: {
+    search?: string;
+    activeOnly?: boolean;
+    pagination?: { skip?: number; take?: number };
+  },
 ) {
-  const conditions = [
-    eq(paymentTerms.companyId, companyId),
-    isNull(paymentTerms.deletedAt),
-  ];
-  if (opts.activeOnly) {
-    conditions.push(eq(paymentTerms.isActive, true));
-  }
-  const searchFilter = buildSearchFilter(
-    opts.search,
-    paymentTerms.name,
-    paymentTerms.code
-  );
-  if (searchFilter) conditions.push(searchFilter);
+  const orFilter = buildSearchFilter(opts.search, "name", "code");
+  const where: Prisma.paymentTermsWhereInput = {
+    companyId: companyId,
+    deletedAt: null,
+    ...(opts.activeOnly ? { isActive: true } : {}),
+    ...(orFilter ? { OR: orFilter } : {}),
+  };
 
-  return db
-    .select()
-    .from(paymentTerms)
-    .where(and(...conditions))
-    .orderBy(asc(paymentTerms.days), asc(paymentTerms.name));
+  const rows = await prisma.paymentTerms.findMany({
+    ...(opts.pagination ?? {}),
+    where,
+    orderBy: [{ days: "asc" }, { name: "asc" }],
+  });
+  return rows;
 }
 
 export async function createPaymentTerm(
   companyId: string,
-  data: CreatePaymentTermInput
+  data: CreatePaymentTermInput,
 ) {
-  return db.transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     if (data.isDefault) {
-      await tx
-        .update(paymentTerms)
-        .set({ isDefault: false, updatedAt: new Date() })
-        .where(
-          and(
-            eq(paymentTerms.companyId, companyId),
-            isNull(paymentTerms.deletedAt)
-          )
-        );
+      await tx.paymentTerms.updateMany({
+        where: { companyId: companyId, deletedAt: null },
+        data: { isDefault: false, updatedAt: new Date() },
+      });
     }
 
-    const [created] = await tx
-      .insert(paymentTerms)
-      .values({
+    return tx.paymentTerms.create({
+      data: {
         id: crypto.randomUUID(),
-        companyId,
+        companyId: companyId,
         code: data.code,
         name: data.name,
         days: data.days,
         description: data.description,
         isDefault: data.isDefault,
         isActive: data.isActive,
-      })
-      .returning();
-
-    return created;
+      },
+    });
   });
+
+  return created;
 }
 
 export async function updatePaymentTerm(
   companyId: string,
   id: string,
-  data: UpdatePaymentTermInput
+  data: UpdatePaymentTermInput,
 ) {
-  return db.transaction(async (tx) => {
+  if (data.code !== undefined) {
+    const duplicate = await prisma.paymentTerms.findFirst({
+      where: {
+        companyId: companyId,
+        deletedAt: null,
+        code: data.code,
+        id: { not: id },
+      },
+      select: { id: true },
+    });
+    if (duplicate) throw AppError.conflict("Payment term code already exists");
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await findTenantRecordOrThrow(
+      "paymentTerms",
+      id,
+      companyId,
+      "Payment term",
+      tx,
+    );
+
     if (data.isDefault) {
-      await tx
-        .update(paymentTerms)
-        .set({ isDefault: false, updatedAt: new Date() })
-        .where(
-          and(
-            eq(paymentTerms.companyId, companyId),
-            isNull(paymentTerms.deletedAt)
-          )
-        );
+      await tx.paymentTerms.updateMany({
+        where: { companyId: companyId, deletedAt: null },
+        data: { isDefault: false, updatedAt: new Date() },
+      });
     }
 
-    const [updated] = await tx
-      .update(paymentTerms)
-      .set({ ...data, updatedAt: new Date() })
-      .where(
-        and(
-          eq(paymentTerms.id, id),
-          eq(paymentTerms.companyId, companyId),
-          isNull(paymentTerms.deletedAt)
-        )
-      )
-      .returning();
-
-    if (!updated) throw AppError.notFound("Payment term not found");
-    return updated;
+    return tx.paymentTerms.update({
+      where: { id },
+      data: {
+        ...(data.code !== undefined ? { code: data.code } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.days !== undefined ? { days: data.days } : {}),
+        ...(data.description !== undefined
+          ? { description: data.description }
+          : {}),
+        ...(data.isDefault !== undefined ? { isDefault: data.isDefault } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        updatedAt: new Date(),
+      },
+    });
   });
+
+  return updated;
 }
 
 export async function deletePaymentTerm(companyId: string, id: string) {
-  const [deleted] = await db
-    .update(paymentTerms)
-    .set({
+  await findTenantRecordOrThrow("paymentTerms", id, companyId, "Payment term");
+
+  const deleted = await prisma.paymentTerms.update({
+    where: { id },
+    data: {
       deletedAt: new Date(),
       isActive: false,
       isDefault: false,
       updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(paymentTerms.id, id),
-        eq(paymentTerms.companyId, companyId),
-        isNull(paymentTerms.deletedAt)
-      )
-    )
-    .returning();
+    },
+  });
 
-  if (!deleted) throw AppError.notFound("Payment term not found");
   return deleted;
 }

@@ -1,8 +1,10 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
-import { db } from "../../../db";
-import { itemCategories } from "../../../db/schema/masters";
+import { prisma } from "../../../db/prisma";
+import type { Prisma, itemCategories } from "../../../generated/prisma/client";
 import { buildSearchFilter } from "../../../shared/db/query-helpers";
-import { assertBelongsToCompany } from "../../../shared/db/tenant-guard";
+import {
+  assertBelongsToCompany,
+  findTenantRecordOrThrow,
+} from "../../../shared/db/tenant-guard";
 import { AppError } from "../../../shared/http/errors";
 import type {
   CreateCategoryInput,
@@ -11,55 +13,52 @@ import type {
 
 export async function listCategories(
   companyId: string,
-  opts: { search?: string; activeOnly?: boolean; parentId?: string }
+  opts: {
+    search?: string;
+    activeOnly?: boolean;
+    parentId?: string;
+    pagination?: { skip?: number; take?: number };
+  },
 ) {
-  const conditions = [
-    eq(itemCategories.companyId, companyId),
-    isNull(itemCategories.deletedAt),
-  ];
-  if (opts.activeOnly) {
-    conditions.push(eq(itemCategories.isActive, true));
-  }
-  if (opts.parentId) {
-    conditions.push(eq(itemCategories.parentId, opts.parentId));
-  }
-  const searchFilter = buildSearchFilter(
-    opts.search,
-    itemCategories.name,
-    itemCategories.code
-  );
-  if (searchFilter) conditions.push(searchFilter);
+  const orFilter = buildSearchFilter(opts.search, "name", "code");
+  const where: Prisma.itemCategoriesWhereInput = {
+    companyId: companyId,
+    deletedAt: null,
+    ...(opts.activeOnly ? { isActive: true } : {}),
+    ...(opts.parentId ? { parentId: opts.parentId } : {}),
+    ...(orFilter ? { OR: orFilter } : {}),
+  };
 
-  return db
-    .select()
-    .from(itemCategories)
-    .where(and(...conditions))
-    .orderBy(asc(itemCategories.name));
+  const rows = await prisma.itemCategories.findMany({
+    ...(opts.pagination ?? {}),
+    where,
+    orderBy: { name: "asc" },
+  });
+  return rows;
 }
 
 export async function createCategory(
   companyId: string,
-  data: CreateCategoryInput
+  data: CreateCategoryInput,
 ) {
   await assertBelongsToCompany(
-    itemCategories,
+    "itemCategories",
     data.parentId,
     companyId,
-    "Parent category"
+    "Parent category",
   );
 
-  const [created] = await db
-    .insert(itemCategories)
-    .values({
+  const created = await prisma.itemCategories.create({
+    data: {
       id: crypto.randomUUID(),
-      companyId,
+      companyId: companyId,
       name: data.name,
       code: data.code,
       parentId: data.parentId ?? null,
       description: data.description,
       isActive: data.isActive,
-    })
-    .returning();
+    },
+  });
 
   return created;
 }
@@ -67,47 +66,57 @@ export async function createCategory(
 export async function updateCategory(
   companyId: string,
   id: string,
-  data: UpdateCategoryInput
+  data: UpdateCategoryInput,
 ) {
+  if (data.code !== undefined) {
+    const duplicate = await prisma.itemCategories.findFirst({
+      where: {
+        companyId: companyId,
+        deletedAt: null,
+        code: data.code,
+        id: { not: id },
+      },
+      select: { id: true },
+    });
+    if (duplicate) throw AppError.conflict("Category code already exists");
+  }
+
   if (data.parentId === id) {
     throw AppError.badRequest("A category cannot be its own parent");
   }
   await assertBelongsToCompany(
-    itemCategories,
+    "itemCategories",
     data.parentId,
     companyId,
-    "Parent category"
+    "Parent category",
   );
 
-  const [updated] = await db
-    .update(itemCategories)
-    .set({ ...data, updatedAt: new Date() })
-    .where(
-      and(
-        eq(itemCategories.id, id),
-        eq(itemCategories.companyId, companyId),
-        isNull(itemCategories.deletedAt)
-      )
-    )
-    .returning();
+  await findTenantRecordOrThrow("itemCategories", id, companyId, "Category");
 
-  if (!updated) throw AppError.notFound("Category not found");
+  const updated = await prisma.itemCategories.update({
+    where: { id },
+    data: {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.code !== undefined ? { code: data.code } : {}),
+      ...(data.parentId !== undefined ? { parentId: data.parentId } : {}),
+      ...(data.description !== undefined
+        ? { description: data.description }
+        : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      updatedAt: new Date(),
+    },
+  });
+
   return updated;
 }
 
 export async function deleteCategory(companyId: string, id: string) {
-  const [deleted] = await db
-    .update(itemCategories)
-    .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
-    .where(
-      and(
-        eq(itemCategories.id, id),
-        eq(itemCategories.companyId, companyId),
-        isNull(itemCategories.deletedAt)
-      )
-    )
-    .returning();
+  await findTenantRecordOrThrow("itemCategories", id, companyId, "Category");
 
-  if (!deleted) throw AppError.notFound("Category not found");
+  const deleted = await prisma.itemCategories.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false, updatedAt: new Date() },
+  });
+
   return deleted;
 }

@@ -1,10 +1,30 @@
-import { and, asc, count, eq, isNull } from "drizzle-orm";
-import { db } from "../../../db";
-import { accountGroups, ledgerAccounts } from "../../../db/schema/accounting";
+import { findTenantRecordOrThrow } from "../../../shared/db/tenant-guard";
+import { prisma } from "../../../db/prisma";
+import type { Prisma, ledgerAccounts } from "../../../generated/prisma/client";
 import { buildSearchFilter } from "../../../shared/db/query-helpers";
 import { AppError } from "../../../shared/http/errors";
 import { codeGenerationService } from "../../../shared/services/code-generation.service";
 import type { CreateLedgerInput, UpdateLedgerInput } from "./ledgers.schema";
+
+function mapLedger(row: ledgerAccounts) {
+  return {
+    id: row.id,
+    companyId: row.companyId,
+    code: row.code,
+    name: row.name,
+    groupId: row.groupId,
+    nature: row.nature,
+    isSystem: row.isSystem,
+    openingBalance: row.openingBalance.toString(),
+    openingBalanceType: row.openingBalanceType,
+    description: row.description,
+    isActive: row.isActive,
+    createdBy: row.createdBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
+  };
+}
 
 export async function listLedgers(
   companyId: string,
@@ -14,88 +34,68 @@ export async function listLedgers(
     groupId?: string;
     nature?: "asset" | "liability" | "equity" | "income" | "expense";
     limit: number;
+    sortOrder?: "asc" | "desc";
     offset: number;
-  }
+  },
 ) {
-  const conditions = [
-    eq(ledgerAccounts.companyId, companyId),
-    isNull(ledgerAccounts.deletedAt),
-  ];
-  if (opts.activeOnly) conditions.push(eq(ledgerAccounts.isActive, true));
-  if (opts.groupId) conditions.push(eq(ledgerAccounts.groupId, opts.groupId));
-  if (opts.nature) conditions.push(eq(ledgerAccounts.nature, opts.nature));
+  const orFilter = buildSearchFilter(opts.search, "name", "code");
+  const where: Prisma.ledgerAccountsWhereInput = {
+    companyId: companyId,
+    deletedAt: null,
+    ...(opts.activeOnly ? { isActive: true } : {}),
+    ...(opts.groupId ? { groupId: opts.groupId } : {}),
+    ...(opts.nature ? { nature: opts.nature } : {}),
+    ...(orFilter ? { OR: orFilter } : {}),
+  };
 
-  const searchFilter = buildSearchFilter(
-    opts.search,
-    ledgerAccounts.name,
-    ledgerAccounts.code
-  );
-  if (searchFilter) conditions.push(searchFilter);
-
-  const where = and(...conditions);
-
-  const [rows, [{ total }]] = await Promise.all([
-    db
-      .select()
-      .from(ledgerAccounts)
-      .where(where)
-      .orderBy(asc(ledgerAccounts.code), asc(ledgerAccounts.name))
-      .limit(opts.limit)
-      .offset(opts.offset),
-    db.select({ total: count() }).from(ledgerAccounts).where(where),
+  const [rows, total] = await Promise.all([
+    prisma.ledgerAccounts.findMany({
+      where,
+      orderBy: [
+        { code: opts.sortOrder ?? "asc" },
+        { name: opts.sortOrder ?? "asc" },
+      ],
+      take: opts.limit,
+      skip: opts.offset,
+    }),
+    prisma.ledgerAccounts.count({ where }),
   ]);
 
-  return { rows, total };
+  return { rows: rows.map(mapLedger), total };
 }
 
 export async function getLedgerById(companyId: string, id: string) {
-  const [row] = await db
-    .select()
-    .from(ledgerAccounts)
-    .where(
-      and(
-        eq(ledgerAccounts.id, id),
-        eq(ledgerAccounts.companyId, companyId),
-        isNull(ledgerAccounts.deletedAt)
-      )
-    )
-    .limit(1);
+  const row = await prisma.ledgerAccounts.findFirst({
+    where: { id, companyId: companyId, deletedAt: null },
+  });
 
   if (!row) throw AppError.notFound("Ledger account not found");
-  return row;
+  return mapLedger(row);
 }
 
 export async function createLedger(
   companyId: string,
   userId: string,
-  data: CreateLedgerInput
+  data: CreateLedgerInput,
 ) {
-  const [group] = await db
-    .select({ id: accountGroups.id, nature: accountGroups.nature })
-    .from(accountGroups)
-    .where(
-      and(
-        eq(accountGroups.id, data.groupId),
-        eq(accountGroups.companyId, companyId),
-        isNull(accountGroups.deletedAt)
-      )
-    )
-    .limit(1);
+  const group = await prisma.accountGroups.findFirst({
+    where: { id: data.groupId, companyId: companyId, deletedAt: null },
+    select: { id: true, nature: true },
+  });
 
   if (!group) {
     throw AppError.badRequest("Account group does not exist in this company");
   }
 
-  return db.transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const code = await codeGenerationService.next(companyId, "LEDGER", {
       executor: tx,
     });
 
-    const [created] = await tx
-      .insert(ledgerAccounts)
-      .values({
+    return tx.ledgerAccounts.create({
+      data: {
         id: crypto.randomUUID(),
-        companyId,
+        companyId: companyId,
         code,
         name: data.name,
         groupId: group.id,
@@ -105,32 +105,26 @@ export async function createLedger(
         description: data.description,
         isActive: data.isActive,
         createdBy: userId,
-      })
-      .returning();
-
-    return created;
+      },
+    });
   });
+
+  return mapLedger(created);
 }
 
 export async function updateLedger(
   companyId: string,
   id: string,
-  data: UpdateLedgerInput
+  data: UpdateLedgerInput,
 ) {
-  let nature: "asset" | "liability" | "equity" | "income" | "expense" | undefined;
+  let nature:
+    "asset" | "liability" | "equity" | "income" | "expense" | undefined;
 
   if (data.groupId) {
-    const [group] = await db
-      .select({ id: accountGroups.id, nature: accountGroups.nature })
-      .from(accountGroups)
-      .where(
-        and(
-          eq(accountGroups.id, data.groupId),
-          eq(accountGroups.companyId, companyId),
-          isNull(accountGroups.deletedAt)
-        )
-      )
-      .limit(1);
+    const group = await prisma.accountGroups.findFirst({
+      where: { id: data.groupId, companyId: companyId, deletedAt: null },
+      select: { id: true, nature: true },
+    });
 
     if (!group) {
       throw AppError.badRequest("Account group does not exist in this company");
@@ -138,33 +132,34 @@ export async function updateLedger(
     nature = group.nature;
   }
 
-  const [updated] = await db
-    .update(ledgerAccounts)
-    .set({
-      ...(data.name !== undefined && { name: data.name }),
-      ...(data.groupId !== undefined && { groupId: data.groupId }),
-      ...(nature !== undefined && { nature }),
-      ...(data.openingBalance !== undefined && {
-        openingBalance: String(data.openingBalance),
-      }),
-      ...(data.openingBalanceType !== undefined && {
-        openingBalanceType: data.openingBalanceType,
-      }),
-      ...(data.description !== undefined && { description: data.description }),
-      ...(data.isActive !== undefined && { isActive: data.isActive }),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(ledgerAccounts.id, id),
-        eq(ledgerAccounts.companyId, companyId),
-        isNull(ledgerAccounts.deletedAt)
-      )
-    )
-    .returning();
+  await findTenantRecordOrThrow(
+    "ledgerAccounts",
+    id,
+    companyId,
+    "Ledger account",
+  );
 
-  if (!updated) throw AppError.notFound("Ledger account not found");
-  return updated;
+  const updated = await prisma.ledgerAccounts.update({
+    where: { id },
+    data: {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.groupId !== undefined ? { groupId: data.groupId } : {}),
+      ...(nature !== undefined ? { nature } : {}),
+      ...(data.openingBalance !== undefined
+        ? { openingBalance: String(data.openingBalance) }
+        : {}),
+      ...(data.openingBalanceType !== undefined
+        ? { openingBalanceType: data.openingBalanceType }
+        : {}),
+      ...(data.description !== undefined
+        ? { description: data.description }
+        : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      updatedAt: new Date(),
+    },
+  });
+
+  return mapLedger(updated);
 }
 
 export async function deleteLedger(companyId: string, id: string) {
@@ -173,11 +168,10 @@ export async function deleteLedger(companyId: string, id: string) {
     throw AppError.badRequest("System ledger accounts cannot be deleted");
   }
 
-  const [deleted] = await db
-    .update(ledgerAccounts)
-    .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
-    .where(eq(ledgerAccounts.id, id))
-    .returning();
+  const deleted = await prisma.ledgerAccounts.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false, updatedAt: new Date() },
+  });
 
-  return deleted;
+  return mapLedger(deleted);
 }

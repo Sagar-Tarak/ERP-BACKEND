@@ -1,15 +1,13 @@
-import { ilike, or, type Column, type SQL } from "drizzle-orm";
-
 /**
- * Builds an OR-ed ILIKE search filter across multiple text columns.
+ * Builds an OR-ed case-insensitive `contains` filter across multiple text fields.
  * Returns `undefined` when `search` is empty so it can be safely skipped.
  */
 export function buildSearchFilter(
   search: string | undefined,
-  ...columns: Column[]
-): SQL | undefined {
-  if (!search || columns.length === 0) return undefined;
-  const pattern = `%${search}%`;
-  const conditions = columns.map((col) => ilike(col, pattern));
-  return conditions.length === 1 ? conditions[0] : or(...conditions);
+  ...fields: string[]
+): Record<string, { contains: string; mode: "insensitive" }>[] | undefined {
+  if (!search || fields.length === 0) return undefined;
+  return fields.map((field) => ({
+    [field]: { contains: search, mode: "insensitive" as const },
+  }));
 }

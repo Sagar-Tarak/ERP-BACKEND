@@ -1,11 +1,14 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
-import { db } from "../../../db";
-import { taxGroupRates, taxGroups, taxRates } from "../../../db/schema/masters";
-import { ledgerAccounts } from "../../../db/schema/accounting";
+import { prisma } from "../../../db/prisma";
+import type {
+  Prisma,
+  taxGroups,
+  taxRates,
+} from "../../../generated/prisma/client";
 import { buildSearchFilter } from "../../../shared/db/query-helpers";
 import {
   assertAllBelongToCompany,
   assertBelongsToCompany,
+  findTenantRecordOrThrow,
 } from "../../../shared/db/tenant-guard";
 import { AppError } from "../../../shared/http/errors";
 import type {
@@ -14,186 +17,194 @@ import type {
   UpdateTaxRateInput,
 } from "./taxes.schema";
 
+function mapTaxRate(row: taxRates) {
+  return {
+    id: row.id,
+    companyId: row.companyId,
+    name: row.name,
+    code: row.code,
+    rate: row.rate.toString(),
+    type: row.type,
+    inputTaxAccountId: row.inputTaxAccountId,
+    isActive: row.isActive,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
+  };
+}
+
 export async function listTaxRates(
   companyId: string,
-  filters: { search?: string; activeOnly?: boolean }
+  filters: {
+    search?: string;
+    activeOnly?: boolean;
+    pagination?: { skip?: number; take?: number };
+  },
 ) {
-  const conditions = [
-    eq(taxRates.companyId, companyId),
-    isNull(taxRates.deletedAt),
-  ];
-  if (filters.activeOnly) {
-    conditions.push(eq(taxRates.isActive, true));
-  }
-  const searchFilter = buildSearchFilter(
-    filters.search,
-    taxRates.name,
-    taxRates.code
-  );
-  if (searchFilter) conditions.push(searchFilter);
+  const orFilter = buildSearchFilter(filters.search, "name", "code");
+  const where: Prisma.taxRatesWhereInput = {
+    companyId: companyId,
+    deletedAt: null,
+    ...(filters.activeOnly ? { isActive: true } : {}),
+    ...(orFilter ? { OR: orFilter } : {}),
+  };
 
-  return db
-    .select()
-    .from(taxRates)
-    .where(and(...conditions))
-    .orderBy(asc(taxRates.name));
+  const rows = await prisma.taxRates.findMany({
+    ...(filters.pagination ?? {}),
+    where,
+    orderBy: { name: "asc" },
+  });
+  return rows.map(mapTaxRate);
 }
 
 export async function createTaxRate(
   companyId: string,
-  data: CreateTaxRateInput
+  data: CreateTaxRateInput,
 ) {
-  const [existing] = await db
-    .select({ id: taxRates.id })
-    .from(taxRates)
-    .where(
-      and(
-        eq(taxRates.companyId, companyId),
-        eq(taxRates.code, data.code),
-        isNull(taxRates.deletedAt)
-      )
-    )
-    .limit(1);
+  const existing = await prisma.taxRates.findFirst({
+    where: {
+      companyId: companyId,
+      code: data.code,
+      deletedAt: null,
+    },
+    select: { id: true },
+  });
 
   if (existing) {
     throw AppError.conflict(`Tax rate '${data.code}' already exists`);
   }
 
   await assertBelongsToCompany(
-    ledgerAccounts,
+    "ledgerAccounts",
     data.inputTaxAccountId,
     companyId,
-    "Input tax account"
+    "Input tax account",
   );
 
-  const [created] = await db
-    .insert(taxRates)
-    .values({
+  const created = await prisma.taxRates.create({
+    data: {
       id: crypto.randomUUID(),
-      companyId,
+      companyId: companyId,
       name: data.name,
       code: data.code,
       rate: String(data.rate),
       type: data.type,
       inputTaxAccountId: data.inputTaxAccountId ?? null,
       isActive: data.isActive,
-    })
-    .returning();
+    },
+  });
 
-  return created;
+  return mapTaxRate(created);
 }
 
 export async function updateTaxRate(
   companyId: string,
   id: string,
-  data: UpdateTaxRateInput
+  data: UpdateTaxRateInput,
 ) {
+  if (data.code !== undefined) {
+    const duplicate = await prisma.taxRates.findFirst({
+      where: {
+        companyId: companyId,
+        deletedAt: null,
+        code: data.code,
+        id: { not: id },
+      },
+      select: { id: true },
+    });
+    if (duplicate) throw AppError.conflict("Tax rate code already exists");
+  }
+
   await assertBelongsToCompany(
-    ledgerAccounts,
+    "ledgerAccounts",
     data.inputTaxAccountId,
     companyId,
-    "Input tax account"
+    "Input tax account",
   );
 
-  const [updated] = await db
-    .update(taxRates)
-    .set({
-      ...(data.name !== undefined && { name: data.name }),
-      ...(data.code !== undefined && { code: data.code }),
-      ...(data.rate !== undefined && { rate: String(data.rate) }),
-      ...(data.type !== undefined && { type: data.type }),
-      ...(data.inputTaxAccountId !== undefined && {
-        inputTaxAccountId: data.inputTaxAccountId,
-      }),
-      ...(data.isActive !== undefined && { isActive: data.isActive }),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(taxRates.id, id),
-        eq(taxRates.companyId, companyId),
-        isNull(taxRates.deletedAt)
-      )
-    )
-    .returning();
+  await findTenantRecordOrThrow("taxRates", id, companyId, "Tax rate");
 
-  if (!updated) throw AppError.notFound("Tax rate not found");
-  return updated;
+  const updated = await prisma.taxRates.update({
+    where: { id },
+    data: {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.code !== undefined ? { code: data.code } : {}),
+      ...(data.rate !== undefined ? { rate: String(data.rate) } : {}),
+      ...(data.type !== undefined ? { type: data.type } : {}),
+      ...(data.inputTaxAccountId !== undefined
+        ? { inputTaxAccountId: data.inputTaxAccountId }
+        : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      updatedAt: new Date(),
+    },
+  });
+
+  return mapTaxRate(updated);
 }
 
 export async function deleteTaxRate(companyId: string, id: string) {
-  const [deleted] = await db
-    .update(taxRates)
-    .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
-    .where(
-      and(
-        eq(taxRates.id, id),
-        eq(taxRates.companyId, companyId),
-        isNull(taxRates.deletedAt)
-      )
-    )
-    .returning();
+  await findTenantRecordOrThrow("taxRates", id, companyId, "Tax rate");
 
-  if (!deleted) throw AppError.notFound("Tax rate not found");
-  return deleted;
+  const deleted = await prisma.taxRates.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false, updatedAt: new Date() },
+  });
+
+  return mapTaxRate(deleted);
 }
 
 export async function listTaxGroups(companyId: string) {
-  return db
-    .select()
-    .from(taxGroups)
-    .where(and(eq(taxGroups.companyId, companyId), isNull(taxGroups.deletedAt)))
-    .orderBy(asc(taxGroups.name));
+  const rows = await prisma.taxGroups.findMany({
+    where: { companyId: companyId, deletedAt: null },
+    orderBy: { name: "asc" },
+  });
+  return rows;
 }
 
 export async function createTaxGroup(
   companyId: string,
-  data: CreateTaxGroupInput
+  data: CreateTaxGroupInput,
 ) {
   await assertAllBelongToCompany(
-    taxRates,
+    "taxRates",
     data.taxRateIds,
     companyId,
-    "tax rate"
+    "tax rate",
   );
 
   const groupId = crypto.randomUUID();
 
-  return db.transaction(async (tx) => {
-    const [group] = await tx
-      .insert(taxGroups)
-      .values({
+  const group = await prisma.$transaction(async (tx) => {
+    const created = await tx.taxGroups.create({
+      data: {
         id: groupId,
-        companyId,
+        companyId: companyId,
         name: data.name,
         isActive: data.isActive,
-      })
-      .returning();
+      },
+    });
 
-    await tx.insert(taxGroupRates).values(
-      data.taxRateIds.map((taxRateId) => ({
+    await tx.taxGroupRates.createMany({
+      data: data.taxRateIds.map((taxRateId) => ({
         id: crypto.randomUUID(),
         taxGroupId: groupId,
-        taxRateId,
-      }))
-    );
+        taxRateId: taxRateId,
+      })),
+    });
 
-    return group;
+    return created;
   });
+
+  return group;
 }
 
 export async function deleteTaxGroup(companyId: string, id: string) {
-  const [deleted] = await db
-    .update(taxGroups)
-    .set({ deletedAt: new Date(), isActive: false })
-    .where(
-      and(
-        eq(taxGroups.id, id),
-        eq(taxGroups.companyId, companyId),
-        isNull(taxGroups.deletedAt)
-      )
-    )
-    .returning();
+  await findTenantRecordOrThrow("taxGroups", id, companyId, "Tax group");
 
-  return deleted ?? null;
+  const deleted = await prisma.taxGroups.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false },
+  });
+
+  return deleted;
 }

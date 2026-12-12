@@ -1,8 +1,10 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
-import { db } from "../../../db";
-import { bankAccounts, ledgerAccounts } from "../../../db/schema/accounting";
+import { prisma } from "../../../db/prisma";
+import type { Prisma, bankAccounts } from "../../../generated/prisma/client";
 import { buildSearchFilter } from "../../../shared/db/query-helpers";
-import { assertBelongsToCompany } from "../../../shared/db/tenant-guard";
+import {
+  assertBelongsToCompany,
+  findTenantRecordOrThrow,
+} from "../../../shared/db/tenant-guard";
 import { AppError } from "../../../shared/http/errors";
 import { codeGenerationService } from "../../../shared/services/code-generation.service";
 import type {
@@ -12,42 +14,38 @@ import type {
 
 export async function listBankAccounts(
   companyId: string,
-  opts: { search?: string; activeOnly?: boolean }
+  opts: {
+    search?: string;
+    activeOnly?: boolean;
+    pagination?: { skip?: number; take?: number };
+  },
 ) {
-  const conditions = [
-    eq(bankAccounts.companyId, companyId),
-    isNull(bankAccounts.deletedAt),
-  ];
-  if (opts.activeOnly) conditions.push(eq(bankAccounts.isActive, true));
-
-  const searchFilter = buildSearchFilter(
+  const orFilter = buildSearchFilter(
     opts.search,
-    bankAccounts.accountName,
-    bankAccounts.bankName,
-    bankAccounts.accountNumber,
-    bankAccounts.code
+    "accountName",
+    "bankName",
+    "accountNumber",
+    "code",
   );
-  if (searchFilter) conditions.push(searchFilter);
+  const where: Prisma.bankAccountsWhereInput = {
+    companyId: companyId,
+    deletedAt: null,
+    ...(opts.activeOnly ? { isActive: true } : {}),
+    ...(orFilter ? { OR: orFilter } : {}),
+  };
 
-  return db
-    .select()
-    .from(bankAccounts)
-    .where(and(...conditions))
-    .orderBy(asc(bankAccounts.accountName));
+  const rows = await prisma.bankAccounts.findMany({
+    ...(opts.pagination ?? {}),
+    where,
+    orderBy: { accountName: "asc" },
+  });
+  return rows;
 }
 
 export async function getBankAccountById(companyId: string, id: string) {
-  const [row] = await db
-    .select()
-    .from(bankAccounts)
-    .where(
-      and(
-        eq(bankAccounts.id, id),
-        eq(bankAccounts.companyId, companyId),
-        isNull(bankAccounts.deletedAt)
-      )
-    )
-    .limit(1);
+  const row = await prisma.bankAccounts.findFirst({
+    where: { id, companyId: companyId, deletedAt: null },
+  });
 
   if (!row) throw AppError.notFound("Bank account not found");
   return row;
@@ -56,37 +54,31 @@ export async function getBankAccountById(companyId: string, id: string) {
 export async function createBankAccount(
   companyId: string,
   userId: string,
-  data: CreateBankAccountInput
+  data: CreateBankAccountInput,
 ) {
   await assertBelongsToCompany(
-    ledgerAccounts,
+    "ledgerAccounts",
     data.ledgerAccountId,
     companyId,
-    "Ledger account"
+    "Ledger account",
   );
 
-  return db.transaction(async (tx) => {
+  const created = await prisma.$transaction(async (tx) => {
     const code = await codeGenerationService.next(companyId, "BANK_ACCOUNT", {
       executor: tx,
     });
 
     if (data.isDefault) {
-      await tx
-        .update(bankAccounts)
-        .set({ isDefault: false, updatedAt: new Date() })
-        .where(
-          and(
-            eq(bankAccounts.companyId, companyId),
-            isNull(bankAccounts.deletedAt)
-          )
-        );
+      await tx.bankAccounts.updateMany({
+        where: { companyId: companyId, deletedAt: null },
+        data: { isDefault: false, updatedAt: new Date() },
+      });
     }
 
-    const [created] = await tx
-      .insert(bankAccounts)
-      .values({
+    return tx.bankAccounts.create({
+      data: {
         id: crypto.randomUUID(),
-        companyId,
+        companyId: companyId,
         code,
         accountName: data.accountName,
         bankName: data.bankName,
@@ -98,73 +90,79 @@ export async function createBankAccount(
         isDefault: data.isDefault,
         isActive: data.isActive,
         createdBy: userId,
-      })
-      .returning();
-
-    return created;
+      },
+    });
   });
+
+  return created;
 }
 
 export async function updateBankAccount(
   companyId: string,
   id: string,
-  data: UpdateBankAccountInput
+  data: UpdateBankAccountInput,
 ) {
   await assertBelongsToCompany(
-    ledgerAccounts,
+    "ledgerAccounts",
     data.ledgerAccountId,
     companyId,
-    "Ledger account"
+    "Ledger account",
   );
 
-  return db.transaction(async (tx) => {
+  const updated = await prisma.$transaction(async (tx) => {
+    await findTenantRecordOrThrow(
+      "bankAccounts",
+      id,
+      companyId,
+      "Bank account",
+      tx,
+    );
+
     if (data.isDefault) {
-      await tx
-        .update(bankAccounts)
-        .set({ isDefault: false, updatedAt: new Date() })
-        .where(
-          and(
-            eq(bankAccounts.companyId, companyId),
-            isNull(bankAccounts.deletedAt)
-          )
-        );
+      await tx.bankAccounts.updateMany({
+        where: { companyId: companyId, deletedAt: null },
+        data: { isDefault: false, updatedAt: new Date() },
+      });
     }
 
-    const [updated] = await tx
-      .update(bankAccounts)
-      .set({ ...data, updatedAt: new Date() })
-      .where(
-        and(
-          eq(bankAccounts.id, id),
-          eq(bankAccounts.companyId, companyId),
-          isNull(bankAccounts.deletedAt)
-        )
-      )
-      .returning();
-
-    if (!updated) throw AppError.notFound("Bank account not found");
-    return updated;
+    return tx.bankAccounts.update({
+      where: { id },
+      data: {
+        ...(data.accountName !== undefined
+          ? { accountName: data.accountName }
+          : {}),
+        ...(data.bankName !== undefined ? { bankName: data.bankName } : {}),
+        ...(data.accountNumber !== undefined
+          ? { accountNumber: data.accountNumber }
+          : {}),
+        ...(data.ifscCode !== undefined ? { ifscCode: data.ifscCode } : {}),
+        ...(data.swiftCode !== undefined ? { swiftCode: data.swiftCode } : {}),
+        ...(data.branch !== undefined ? { branch: data.branch } : {}),
+        ...(data.ledgerAccountId !== undefined
+          ? { ledgerAccountId: data.ledgerAccountId }
+          : {}),
+        ...(data.isDefault !== undefined ? { isDefault: data.isDefault } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        updatedAt: new Date(),
+      },
+    });
   });
+
+  return updated;
 }
 
 export async function deleteBankAccount(companyId: string, id: string) {
-  const [deleted] = await db
-    .update(bankAccounts)
-    .set({
+  await findTenantRecordOrThrow("bankAccounts", id, companyId, "Bank account");
+
+  const deleted = await prisma.bankAccounts.update({
+    where: { id },
+    data: {
       deletedAt: new Date(),
       isActive: false,
       isDefault: false,
       updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(bankAccounts.id, id),
-        eq(bankAccounts.companyId, companyId),
-        isNull(bankAccounts.deletedAt)
-      )
-    )
-    .returning();
+    },
+  });
 
-  if (!deleted) throw AppError.notFound("Bank account not found");
   return deleted;
 }

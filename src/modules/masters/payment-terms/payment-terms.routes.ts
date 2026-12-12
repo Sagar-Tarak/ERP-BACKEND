@@ -1,29 +1,42 @@
 import { Router } from "express";
+import { auditMutations } from "../../../middleware/audit";
+import { z } from "zod";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+  listQuerySchema,
+} from "../../../shared/validation/validate";
+import * as schema from "./payment-terms.schema";
 import {
   requireAuth,
   requireCompany,
-  requireRole,
+  requirePermission,
 } from "../../../middleware/auth";
 import * as controller from "./payment-terms.controller";
 
 const router = Router();
-router.use(requireAuth, requireCompany);
+router.use(requireAuth, requireCompany, auditMutations("payment_terms"));
 
-router.get("/", controller.list);
+router.get("/", validateQuery(listQuerySchema), controller.list);
 router.post(
   "/",
-  requireRole("owner", "admin", "purchase_manager", "accounts"),
-  controller.create
+  requirePermission("masters:finance:write"),
+  validateBody(schema.createPaymentTermSchema),
+  controller.create,
 );
 router.put(
   "/:id",
-  requireRole("owner", "admin", "purchase_manager", "accounts"),
-  controller.update
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:finance:write"),
+  validateBody(schema.updatePaymentTermSchema),
+  controller.update,
 );
 router.delete(
   "/:id",
-  requireRole("owner", "admin", "accounts"),
-  controller.remove
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:accounts:write"),
+  controller.remove,
 );
 
 export default router;

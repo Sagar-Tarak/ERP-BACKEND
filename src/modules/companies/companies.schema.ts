@@ -18,7 +18,10 @@ export const createCompanySchema = z.object({
     .min(2)
     .max(80)
     .toLowerCase()
-    .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens"),
+    .regex(
+      /^[a-z0-9-]+$/,
+      "Slug can only contain lowercase letters, numbers, and hyphens",
+    ),
   email: z.string().trim().email().optional(),
   phone: z.string().trim().max(30).optional(),
   website: z.string().trim().max(200).optional(),
@@ -69,5 +72,7 @@ export type CreateCompanyInput = z.infer<typeof createCompanySchema>;
 export type UpdateCompanyInput = z.infer<typeof updateCompanySchema>;
 export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
 export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
-export type UpdateCompanyStatusInput = z.infer<typeof updateCompanyStatusSchema>;
+export type UpdateCompanyStatusInput = z.infer<
+  typeof updateCompanyStatusSchema
+>;
 export type CreateCompanyUserInput = z.infer<typeof createCompanyUserSchema>;

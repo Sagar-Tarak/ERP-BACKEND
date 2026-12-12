@@ -1,0 +1,164 @@
+model auditLogs {
+  id        String       @id
+  companyId String?      @map("company_id")
+  userId    String?      @map("user_id")
+  action    audit_action
+  tableName String       @map("table_name")
+  recordId  String       @map("record_id")
+  oldValues Json?        @map("old_values")
+  newValues Json?        @map("new_values")
+  metadata  Json?
+  ipAddress String?      @map("ip_address")
+  userAgent String?      @map("user_agent")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
+  users     users?       @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "audit_logs_user_id_users_id_fkey")
+
+  @@index([companyId, createdAt], map: "audit_logs_company_created_idx")
+  @@index([companyId], map: "audit_logs_company_idx")
+  @@index([createdAt])
+  @@index([tableName, recordId], map: "audit_logs_table_record_idx")
+  @@index([userId], map: "audit_logs_user_idx")
+  @@map("audit_logs")
+}
+
+model companyFeatureOverrides {
+  id         String    @id
+  companyId  String    @map("company_id")
+  featureKey String    @map("feature_key")
+  isEnabled  Boolean   @map("is_enabled")
+  limitValue Int?      @map("limit_value")
+  reason     String?
+  expiresAt  DateTime? @map("expires_at") @db.Timestamp(6)
+  createdBy  String?   @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+  companies  companies @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "company_feature_overrides_company_id_companies_id_fkey")
+  users      users?    @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "company_feature_overrides_created_by_users_id_fkey")
+  features   features  @relation(fields: [featureKey], references: [key], onDelete: Cascade, onUpdate: NoAction, map: "company_feature_overrides_feature_key_features_key_fkey")
+
+  @@unique([companyId, featureKey], map: "company_feature_overrides_uniq")
+  @@index([companyId], map: "company_feature_overrides_company_idx")
+  @@map("company_feature_overrides")
+}
+
+model features {
+  key                     String                    @id
+  name                    String
+  description             String?
+  category                feature_category
+  defaultValue            Boolean                   @default(false) @map("default_value")
+  isActive                Boolean                   @default(true) @map("is_active")
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt               DateTime                  @default(now()) @map("updated_at") @db.Timestamp(6)
+  companyFeatureOverrides companyFeatureOverrides[]
+  planFeatures            planFeatures[]
+}
+
+model planFeatures {
+  id         String   @id
+  planId     String   @map("plan_id")
+  featureKey String   @map("feature_key")
+  isEnabled  Boolean  @default(true) @map("is_enabled")
+  limitValue Int?     @map("limit_value")
+  limitLabel String?  @map("limit_label")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamp(6)
+  features   features @relation(fields: [featureKey], references: [key], onDelete: Cascade, onUpdate: NoAction, map: "plan_features_feature_key_features_key_fkey")
+  plans      plans    @relation(fields: [planId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "plan_features_plan_id_plans_id_fkey")
+
+  @@unique([planId, featureKey], map: "plan_features_plan_feature_uniq")
+  @@map("plan_features")
+}
+
+model plans {
+  id                                                      String                @id
+  name                                                    String
+  slug                                                    String                @unique
+  description                                             String?
+  monthlyPrice                                            Decimal               @default(0) @map("monthly_price") @db.Decimal(10, 2)
+  yearlyPrice                                             Decimal               @default(0) @map("yearly_price") @db.Decimal(10, 2)
+  status                                                  plan_status           @default(active)
+  sortOrder                                               Int                   @default(0) @map("sort_order")
+  isPublic                                                Boolean               @default(true) @map("is_public")
+  createdAt                                               DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                                               DateTime              @default(now()) @map("updated_at") @db.Timestamp(6)
+  planFeatures                                            planFeatures[]
+  subscriptionHistorySubscriptionHistoryFromPlanIdToplans subscriptionHistory[] @relation("subscription_history_from_plan_idToplans")
+  subscriptionHistorySubscriptionHistoryToPlanIdToplans   subscriptionHistory[] @relation("subscription_history_to_plan_idToplans")
+  subscriptions                                           subscriptions[]
+}
+
+model platformAdmins {
+  id           String   @id
+  userId       String   @unique @map("user_id")
+  isSuperAdmin Boolean  @default(false) @map("is_super_admin")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  users        users    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "platform_admins_user_id_users_id_fkey")
+
+  @@map("platform_admins")
+}
+
+model subscriptionHistory {
+  id                                        String        @id
+  subscriptionId                            String        @map("subscription_id")
+  fromPlanId                                String?       @map("from_plan_id")
+  toPlanId                                  String?       @map("to_plan_id")
+  changedBy                                 String?       @map("changed_by")
+  reason                                    String?
+  createdAt                                 DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
+  users                                     users?        @relation(fields: [changedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "subscription_history_changed_by_users_id_fkey")
+  plansSubscriptionHistoryFromPlanIdToplans plans?        @relation("subscription_history_from_plan_idToplans", fields: [fromPlanId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "subscription_history_from_plan_id_plans_id_fkey")
+  subscriptions                             subscriptions @relation(fields: [subscriptionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "subscription_history_subscription_id_subscriptions_id_fkey")
+  plansSubscriptionHistoryToPlanIdToplans   plans?        @relation("subscription_history_to_plan_idToplans", fields: [toPlanId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "subscription_history_to_plan_id_plans_id_fkey")
+
+  @@index([subscriptionId], map: "sub_history_subscription_idx")
+  @@map("subscription_history")
+}
+
+model subscriptions {
+  id                  String                @id
+  companyId           String                @unique @map("company_id")
+  planId              String                @map("plan_id")
+  status              subscription_status   @default(trial)
+  trialEndsAt         DateTime?             @map("trial_ends_at") @db.Timestamp(6)
+  currentPeriodStart  DateTime              @default(now()) @map("current_period_start") @db.Timestamp(6)
+  currentPeriodEnd    DateTime              @map("current_period_end") @db.Timestamp(6)
+  cancelledAt         DateTime?             @map("cancelled_at") @db.Timestamp(6)
+  paymentReference    String?               @map("payment_reference")
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt           DateTime              @default(now()) @map("updated_at") @db.Timestamp(6)
+  subscriptionHistory subscriptionHistory[]
+  companies           companies             @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "subscriptions_company_id_companies_id_fkey")
+  plans               plans                 @relation(fields: [planId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "subscriptions_plan_id_plans_id_fkey")
+}
+
+enum audit_action {
+  create
+  update
+  delete
+  login
+  logout
+  export
+  approve
+  reject
+}
+
+enum feature_category {
+  purchase
+  finance
+  admin
+}
+
+enum plan_status {
+  active
+  inactive
+  deprecated
+}
+
+enum subscription_status {
+  trial
+  active
+  past_due
+  cancelled
+  expired
+}

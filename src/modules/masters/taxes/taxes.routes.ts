@@ -1,37 +1,62 @@
 import { Router } from "express";
-import { requireAuth, requireCompany, requireRole } from "../../../middleware/auth";
+import { auditMutations } from "../../../middleware/audit";
+import { z } from "zod";
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+  listQuerySchema,
+} from "../../../shared/validation/validate";
+import * as schema from "./taxes.schema";
+import {
+  requireAuth,
+  requireCompany,
+  requirePermission,
+} from "../../../middleware/auth";
 import * as controller from "./taxes.controller";
 
 const router = Router();
-router.use(requireAuth, requireCompany);
+router.use(
+  requireAuth,
+  requireCompany,
+  auditMutations((req) =>
+    req.path.startsWith("/groups") ? "tax_groups" : "tax_rates",
+  ),
+);
 
-router.get("/rates", controller.listRates);
+router.get("/rates", validateQuery(listQuerySchema), controller.listRates);
 router.post(
   "/rates",
-  requireRole("owner", "admin", "purchase_manager", "accounts"),
-  controller.createRate
+  requirePermission("masters:finance:write"),
+  validateBody(schema.taxRateSchema),
+  controller.createRate,
 );
 router.put(
   "/rates/:id",
-  requireRole("owner", "admin", "purchase_manager", "accounts"),
-  controller.updateRate
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:finance:write"),
+  validateBody(schema.updateTaxRateSchema),
+  controller.updateRate,
 );
 router.delete(
   "/rates/:id",
-  requireRole("owner", "admin", "accounts"),
-  controller.removeRate
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:accounts:write"),
+  controller.removeRate,
 );
 
-router.get("/groups", controller.listGroups);
+router.get("/groups", validateQuery(listQuerySchema), controller.listGroups);
 router.post(
   "/groups",
-  requireRole("owner", "admin", "purchase_manager", "accounts"),
-  controller.createGroup
+  requirePermission("masters:finance:write"),
+  validateBody(schema.taxGroupSchema),
+  controller.createGroup,
 );
 router.delete(
   "/groups/:id",
-  requireRole("owner", "admin", "accounts"),
-  controller.removeGroup
+  validateParams(z.object({ id: z.string().trim().min(1) })),
+  requirePermission("masters:accounts:write"),
+  controller.removeGroup,
 );
 
 export default router;

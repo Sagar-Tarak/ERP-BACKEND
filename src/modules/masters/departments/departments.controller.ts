@@ -1,48 +1,49 @@
 import type { Request, Response } from "express";
 import { created, ok } from "../../../shared/http/response";
-import { parseBody } from "../../../shared/validation/validate";
-import {
-  createDepartmentSchema,
-  updateDepartmentSchema,
-} from "./departments.schema";
 import * as service from "./departments.service";
+import { optionalPagination } from "../../../shared/db/pagination";
 
 export async function list(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
-  const activeOnly = req.query.activeOnly === "true";
+  const companyId = res.locals.companyId;
+  const search =
+    typeof res.locals.validatedQuery.search === "string"
+      ? res.locals.validatedQuery.search.trim()
+      : undefined;
+  const activeOnly = res.locals.validatedQuery.activeOnly === "true";
 
-  const rows = await service.listDepartments(companyId, { search, activeOnly });
+  const rows = await service.listDepartments(companyId, {
+    search,
+    activeOnly,
+    pagination: optionalPagination(res.locals.validatedQuery),
+  });
   ok(res, rows);
 }
 
 export async function create(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const data = parseBody(createDepartmentSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const data = req.body;
 
   const record = await service.createDepartment(companyId, data);
   created(res, record);
 }
 
 export async function update(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
-  const data = parseBody(updateDepartmentSchema, req.body, res);
-  if (!data) return;
+  const companyId = res.locals.companyId;
+  const data = req.body;
 
   const record = await service.updateDepartment(
     companyId,
-    String(req.params.id),
-    data
+    String(res.locals.validatedParams?.id),
+    data,
   );
   ok(res, record);
 }
 
 export async function remove(req: Request, res: Response) {
-  const companyId = res.locals.companyId as string;
+  const companyId = res.locals.companyId;
   const record = await service.deleteDepartment(
     companyId,
-    String(req.params.id)
+    String(res.locals.validatedParams?.id),
   );
   ok(res, record);
 }
