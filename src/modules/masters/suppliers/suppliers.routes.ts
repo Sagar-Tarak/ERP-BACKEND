@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { auditMutations } from "../../../middleware/audit";
 import {
+  requireAnyPermission,
   requireAuth,
   requireCompany,
   requirePermission,
@@ -9,6 +10,7 @@ import {
   idParamSchema,
   paramsSchema,
 } from "../../../shared/validation/common.schemas";
+import { lookupQuerySchema } from "../../../shared/db/lookup";
 import {
   listQuerySchema,
   validateBody,
@@ -37,8 +39,24 @@ const canWrite = requirePermission("masters:inventory:write");
 const canDelete = requirePermission("masters:inventory:delete");
 const supplierParam = validateParams(paramsSchema("supplierId"));
 
-router.get("/", validateQuery(listQuerySchema), controller.list);
-router.get("/:id", validateParams(idParamSchema), controller.getById);
+router.get(
+  "/lookup",
+  requireAnyPermission(["masters:lookup", "masters:read"]),
+  validateQuery(lookupQuerySchema),
+  controller.lookup,
+);
+router.get(
+  "/",
+  requirePermission("masters:read"),
+  validateQuery(listQuerySchema),
+  controller.list,
+);
+router.get(
+  "/:id",
+  requirePermission("masters:read"),
+  validateParams(idParamSchema),
+  controller.getById,
+);
 router.post(
   "/",
   canWrite,

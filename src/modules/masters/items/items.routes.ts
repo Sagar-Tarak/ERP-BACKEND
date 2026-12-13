@@ -7,8 +7,10 @@ import {
   validateQuery,
   listQuerySchema,
 } from "../../../shared/validation/validate";
+import { lookupQuerySchema } from "../../../shared/db/lookup";
 import * as schema from "./items.schema";
 import {
+  requireAnyPermission,
   requireAuth,
   requireCompany,
   requirePermission,
@@ -18,8 +20,24 @@ import * as controller from "./items.controller";
 const router = Router();
 router.use(requireAuth, requireCompany, auditMutations("items"));
 
-router.get("/", validateQuery(listQuerySchema), controller.list);
-router.get("/:id", validateParams(idParamSchema), controller.getById);
+router.get(
+  "/lookup",
+  requireAnyPermission(["masters:lookup", "masters:read"]),
+  validateQuery(lookupQuerySchema),
+  controller.lookup,
+);
+router.get(
+  "/",
+  requirePermission("masters:read"),
+  validateQuery(listQuerySchema),
+  controller.list,
+);
+router.get(
+  "/:id",
+  requirePermission("masters:read"),
+  validateParams(idParamSchema),
+  controller.getById,
+);
 router.post(
   "/",
   requirePermission("masters:inventory:write"),

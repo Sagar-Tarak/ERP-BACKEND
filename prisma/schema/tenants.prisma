@@ -36,6 +36,10 @@ model codeSequences {
 }
 
 model companies {
+  enabledModules    String[]             @default([]) @map("enabled_modules")
+  authorityRevision Int                  @default(0) @map("authority_revision")
+  accessRoles       companyAccessRoles[]
+
   id                        String                     @id
   name                      String
   slug                      String                     @unique
@@ -64,6 +68,7 @@ model companies {
   approvalTemplates         approvalTemplates[]
   attachments               attachments[]
   bankAccounts              bankAccounts[]
+  branches                  branches[]
   budgets                   budgets[]
   codeConfigurations        codeConfigurations[]
   codeSequences             codeSequences[]
@@ -76,6 +81,7 @@ model companies {
   financialPeriods          financialPeriods[]
   financialYears            financialYears[]
   goodsReceiptNotes         goodsReceiptNotes[]
+  hsnCodes                  hsnCodes[]
   itemCategories            itemCategories[]
   items                     items[]
   ledgerAccounts            ledgerAccounts[]
@@ -86,11 +92,15 @@ model companies {
   purchaseOrders            purchaseOrders[]
   purchaseRequests          purchaseRequests[]
   purchaseReturns           purchaseReturns[]
+  reasons                   reasons[]
   requestForQuotations      requestForQuotations[]
+  sacCodes                  sacCodes[]
+  states                    states[]
   subscriptions             subscriptions?
   suppliers                 suppliers[]
   taxGroups                 taxGroups[]
   taxRates                  taxRates[]
+  termsAndConditions        termsAndConditions[]
   unitsOfMeasure            unitsOfMeasure[]
   uomConversions            uomConversions[]
   voucherEntries            voucherEntries[]
@@ -119,6 +129,9 @@ model companyInvitations {
 }
 
 model companyUsers {
+  isPrimary     Boolean  @default(false) @map("is_primary")
+  directDenials String[] @default([]) @map("direct_denials")
+
   id                                String            @id
   companyId                         String            @map("company_id")
   userId                            String            @map("user_id")
@@ -133,6 +146,7 @@ model companyUsers {
   usersCompanyUsersUserIdTousers    users             @relation("company_users_user_idTousers", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "company_users_user_id_users_id_fkey")
 
   @@unique([companyId, userId], map: "company_users_company_user_uniq")
+  @@unique([userId], map: "company_users_primary_user", where: raw("is_primary"))
   @@index([companyId], map: "company_users_company_idx")
   @@index([userId], map: "company_users_user_idx")
   @@map("company_users")
@@ -160,6 +174,9 @@ enum code_module {
   WAREHOUSE
   DEPARTMENT
   COST_CENTER
+  BRANCH
+  TERMS
+  REASON
   ACCOUNT_GROUP
   LEDGER
   BANK_ACCOUNT
@@ -192,4 +209,14 @@ enum invitation_status {
   accepted
   expired
   revoked
+}
+
+model companyAccessRoles {
+  companyId   String            @map("company_id")
+  role        company_user_role
+  permissions String[]          @default([])
+  companies   companies         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, role])
+  @@map("company_access_roles")
 }

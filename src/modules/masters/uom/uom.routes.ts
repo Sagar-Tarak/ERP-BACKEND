@@ -7,8 +7,10 @@ import {
   validateQuery,
   listQuerySchema,
 } from "../../../shared/validation/validate";
+import { lookupQuerySchema } from "../../../shared/db/lookup";
 import * as schema from "./uom.schema";
 import {
+  requireAnyPermission,
   requireAuth,
   requireCompany,
   requirePermission,
@@ -26,7 +28,30 @@ router.use(
   ),
 );
 
-router.get("/", validateQuery(listQuerySchema), controller.list);
+router.get(
+  "/lookup",
+  requireAnyPermission(["masters:lookup", "masters:read"]),
+  validateQuery(lookupQuerySchema),
+  controller.lookup,
+);
+router.get(
+  "/",
+  requirePermission("masters:read"),
+  validateQuery(listQuerySchema),
+  controller.list,
+);
+router.get(
+  "/conversions",
+  requirePermission("masters:read"),
+  validateQuery(listQuerySchema),
+  controller.listConversions,
+);
+router.get(
+  "/:id",
+  requirePermission("masters:read"),
+  validateParams(idParamSchema),
+  controller.getById,
+);
 router.post(
   "/",
   requirePermission("masters:inventory:write"),
@@ -47,11 +72,6 @@ router.delete(
   controller.remove,
 );
 
-router.get(
-  "/conversions",
-  validateQuery(listQuerySchema),
-  controller.listConversions,
-);
 router.post(
   "/conversions",
   requirePermission("masters:inventory:write"),

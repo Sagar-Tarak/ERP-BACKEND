@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { isSuperAdminEmail } from "../../middleware/auth";
+import { requestAuthority } from "../../middleware/auth";
 import { created, ok } from "../../shared/http/response";
 import * as service from "./companies.service";
 import {
@@ -16,7 +16,7 @@ export async function getStats(_req: Request, res: Response) {
 
 export async function listMyCompanies(_req: Request, res: Response) {
   const user = res.locals.user;
-  if (isSuperAdminEmail(user.email)) {
+  if ((await requestAuthority(res)).authority.isSuperAdmin) {
     const data = await service.listAllCompanies(
       optionalPagination(res.locals.validatedQuery),
     );
@@ -102,6 +102,7 @@ export async function updateMember(req: Request, res: Response) {
     companyId,
     res.locals.validatedParams.memberId,
     data,
+    res.locals.user.id,
   );
   ok(res, updated);
 }
@@ -189,6 +190,7 @@ export async function updateUserAsSuperAdmin(req: Request, res: Response) {
     res.locals.validatedParams.id,
     res.locals.validatedParams.memberId,
     data,
+    res.locals.user.id,
   );
   ok(res, updated);
 }

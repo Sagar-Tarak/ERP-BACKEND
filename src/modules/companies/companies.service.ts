@@ -1,10 +1,14 @@
+import { initializePolicy } from "../../core/access/initialize-policy";
 import { prisma } from "../../db/prisma";
 import { runInTransaction } from "../../db/after-commit";
 import type { companies } from "../../generated/prisma/client";
 import { AppError } from "../../shared/http/errors";
 import { seedDefaultAccountingSetup } from "./accounting-settings.service";
 import { listMembers } from "./company-members.service";
-import type { CreateCompanyInput, UpdateCompanyInput } from "./companies.schema";
+import type {
+  CreateCompanyInput,
+  UpdateCompanyInput,
+} from "./companies.schema";
 
 export * from "./company-members.service";
 export * from "./company-invitations.service";
@@ -78,15 +82,7 @@ export async function createCompany(userId: string, data: CreateCompanyInput) {
       data: { id: companyId, ...data },
     });
 
-    await tx.companyUsers.create({
-      data: {
-        id: crypto.randomUUID(),
-        companyId,
-        userId,
-        role: "owner",
-        isActive: true,
-      },
-    });
+    await initializePolicy(tx, companyId);
 
     await seedDefaultAccountingSetup(companyId, userId, tx);
     return created;

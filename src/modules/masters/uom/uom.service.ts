@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow, serializeRows } from "../../../shared/db/serialize";
 import type { DbExecutor } from "../../../shared/engines/code-generator";
@@ -24,6 +25,26 @@ export async function listUoms(
     executor,
   });
   return rows;
+}
+
+export async function lookupUoms(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("unitsOfMeasure", companyId, query, {
+    select: { id: true, name: true, abbreviation: true, type: true },
+    searchFields: ["name", "abbreviation"],
+  });
+}
+
+export async function getUomById(companyId: string, id: string) {
+  const record = await findTenantRecordOrThrow(
+    "unitsOfMeasure",
+    id,
+    companyId,
+    "Unit of measure",
+  );
+  return serializeRow(record);
 }
 
 export async function createUom(
@@ -52,7 +73,13 @@ export async function updateUom(
   data: UpdateUomInput,
   executor: DbExecutor = prisma,
 ) {
-  await findTenantRecordOrThrow("unitsOfMeasure", id, companyId, "UOM", executor);
+  await findTenantRecordOrThrow(
+    "unitsOfMeasure",
+    id,
+    companyId,
+    "UOM",
+    executor,
+  );
   if (data.abbreviation !== undefined) {
     await assertUniqueInCompany(
       "unitsOfMeasure",
@@ -76,7 +103,13 @@ export async function deactivateUom(
   id: string,
   executor: DbExecutor = prisma,
 ) {
-  await findTenantRecordOrThrow("unitsOfMeasure", id, companyId, "UOM", executor);
+  await findTenantRecordOrThrow(
+    "unitsOfMeasure",
+    id,
+    companyId,
+    "UOM",
+    executor,
+  );
   return executor.unitsOfMeasure.update({
     where: { id },
     data: { isActive: false },

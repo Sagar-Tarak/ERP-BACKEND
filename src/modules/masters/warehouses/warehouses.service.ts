@@ -1,5 +1,6 @@
 import { prisma } from "../../../db/prisma";
 import { runInTransaction } from "../../../db/after-commit";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import {
   clearDefaultFlag,
@@ -19,6 +20,16 @@ export async function listWarehouses(
   query: Record<string, unknown>,
 ) {
   return executeQuery(warehousesQueryConfig, companyId, query);
+}
+
+export async function lookupWarehouses(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("warehouses", companyId, query, {
+    select: { id: true, name: true, code: true },
+    searchFields: ["name", "code"],
+  });
 }
 
 export async function getWarehouseById(companyId: string, id: string) {

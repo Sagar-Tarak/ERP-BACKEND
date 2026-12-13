@@ -6,16 +6,24 @@
   "scripts": {
     "dev": "bun --watch src/server.ts",
     "start": "bun src/server.ts",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write \"src/**/*.ts\" \"*.json\" \"*.md\" compose.yaml \".github/**/*.yml\"",
-    "format:check": "prettier --check \"src/**/*.ts\" \"*.json\" \"*.md\" compose.yaml \".github/**/*.yml\"",
-    "check": "bun run format:check && bun run typecheck && bun test",
+    "format": "prettier --write \"src/**/*.ts\" \"*.json\" \"*.md\" compose.yaml",
+    "format:check": "prettier --check \"src/**/*.ts\" \"*.json\" \"*.md\" compose.yaml",
+    "check": "bun run format:check && bun run db:validate && bun run typecheck && bun test",
+    "verify": "bun run check",
     "db:generate": "prisma generate",
+    "db:format": "prisma format",
+    "db:validate": "prisma validate",
+    "db:seed": "bun run src/db/seed-dev.ts",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:push": "prisma db push",
+    "db:reset": "prisma migrate reset",
     "db:status": "prisma migrate status",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:backfill-platform-admins": "bun src/db/backfill-platform-admins.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",

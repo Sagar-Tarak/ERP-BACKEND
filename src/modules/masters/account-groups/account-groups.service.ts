@@ -1,6 +1,8 @@
 import { prisma } from "../../../db/prisma";
 import { runInTransaction } from "../../../db/after-commit";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
+import { serializeRow } from "../../../shared/db/serialize";
 import {
   assertBelongsToCompany,
   findTenantRecordOrThrow,
@@ -18,8 +20,32 @@ export async function listAccountGroups(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(accountGroupsQueryConfig, companyId, query);
+  const { rows } = await executeQuery(
+    accountGroupsQueryConfig,
+    companyId,
+    query,
+  );
   return rows;
+}
+
+export async function lookupAccountGroups(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("accountGroups", companyId, query, {
+    select: { id: true, name: true, code: true, nature: true },
+    searchFields: ["name", "code"],
+  });
+}
+
+export async function getAccountGroupById(companyId: string, id: string) {
+  const record = await findTenantRecordOrThrow(
+    "accountGroups",
+    id,
+    companyId,
+    "Account group",
+  );
+  return serializeRow(record);
 }
 
 export async function createAccountGroup(
@@ -69,7 +95,12 @@ export async function updateAccountGroup(
     companyId,
     "Parent account group",
   );
-  await findTenantRecordOrThrow("accountGroups", id, companyId, "Account group");
+  await findTenantRecordOrThrow(
+    "accountGroups",
+    id,
+    companyId,
+    "Account group",
+  );
 
   return prisma.accountGroups.update({
     where: { id },

@@ -1,5 +1,7 @@
 import { prisma } from "../../../db/prisma";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
+import { serializeRow } from "../../../shared/db/serialize";
 import {
   assertBelongsToCompany,
   findTenantRecordOrThrow,
@@ -18,6 +20,26 @@ export async function listCostCenters(
 ) {
   const { rows } = await executeQuery(costCentersQueryConfig, companyId, query);
   return rows;
+}
+
+export async function lookupCostCenters(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("costCenters", companyId, query, {
+    select: { id: true, name: true, code: true },
+    searchFields: ["name", "code"],
+  });
+}
+
+export async function getCostCenterById(companyId: string, id: string) {
+  const record = await findTenantRecordOrThrow(
+    "costCenters",
+    id,
+    companyId,
+    "Cost center",
+  );
+  return serializeRow(record);
 }
 
 export async function createCostCenter(

@@ -10,6 +10,14 @@ export async function list(_req: Request, res: Response) {
   ok(res, rows);
 }
 
+export async function lookup(_req: Request, res: Response) {
+  const rows = await service.lookupBankAccounts(
+    res.locals.companyId,
+    res.locals.validatedQuery,
+  );
+  ok(res, rows);
+}
+
 export async function getById(_req: Request, res: Response) {
   const record = await service.getBankAccountById(
     res.locals.companyId,

@@ -14,8 +14,6 @@ import type {
   UpsertFeatureOverrideInput,
 } from "./platform.schema";
 
-
-
 export async function listPlans() {
   const rows = await prisma.plans.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -101,8 +99,6 @@ export async function deletePlan(id: string) {
   });
   return serializeRow(deleted);
 }
-
-
 
 export async function listSubscriptions() {
   const rows = await prisma.subscriptions.findMany({
@@ -210,8 +206,6 @@ export async function assignSubscription(
   return result;
 }
 
-
-
 export async function listFeatures() {
   const rows = await prisma.features.findMany({
     orderBy: [{ category: "asc" }, { name: "asc" }],
@@ -276,8 +270,6 @@ export async function upsertCompanyOverride(
     },
   });
 }
-
-
 
 export async function listAuditLogs(query: Record<string, unknown> = {}) {
   const { rows } = await executeQuery<{

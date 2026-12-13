@@ -56,6 +56,8 @@ describe("exact Prisma.Decimal money helpers", () => {
   });
 
   test("converts currency with exact multiplication", () => {
-    expect(convertCurrencyExact("125.5", "83.125").toString()).toBe("10432.1875");
+    expect(convertCurrencyExact("125.5", "83.125").toString()).toBe(
+      "10432.1875",
+    );
   });
 });

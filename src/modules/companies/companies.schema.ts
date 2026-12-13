@@ -47,6 +47,7 @@ export const updateCompanySchema = createCompanySchema
   .partial();
 
 export const updateMemberSchema = z.object({
+  revision: z.number().int().nonnegative(),
   role: companyRoleSchema.optional(),
   isActive: z.boolean().optional(),
 });

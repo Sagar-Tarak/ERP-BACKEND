@@ -68,6 +68,7 @@ router.get(
   "/current",
   validateQuery(listQuerySchema),
   requireCompany,
+  requirePermission("company:read"),
   controller.getCurrent,
 );
 router.put(
@@ -82,6 +83,7 @@ router.get(
   "/accounting-settings",
   validateQuery(listQuerySchema),
   requireCompany,
+  requirePermission("accounting:read"),
   controller.getCompanyAccountingSettings,
 );
 router.put(
@@ -96,6 +98,7 @@ router.get(
   "/members",
   validateQuery(listQuerySchema),
   requireCompany,
+  requirePermission("members:manage"),
   controller.listMembers,
 );
 router.put(

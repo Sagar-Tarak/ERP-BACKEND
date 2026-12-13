@@ -3,7 +3,7 @@ name: purchase-backend-conventions
 description: Coding taste, architectural standards, module templates, and canonical shared helpers for the Purchase ERP backend. Read before creating, modifying, or reviewing any module, route, service, schema, or shared helper.
 ---
 
-# Purchase ERP Backend Standards & Coding Taste
+Read `.claude/skills/purchase-backend-conventions/SKILL.md` and `docs/PROJECT-BLUEPRINT.md` (single source of truth for what is built, out of scope, and planned).
 
 ## Core Philosophy: Simple, Flat, Production-Grade
 
@@ -76,8 +76,9 @@ src/modules/purchase/<name>/
    In process modules, check `lifecycle.assert(action, currentStatus)` and perform conditional writes (`updateMany({ where: { id, companyId, status: { in: lifecycle.fromStates(action) } } })`); throw `lifecycle.conflict(action)` if `count !== 1`.
 3. **Tenant & Soft-Delete Isolation:**
    Every tenant-owned query/mutation must scope by `companyId` and (when soft-deletable) `deletedAt: null`.
-4. **Prisma Multi-File Schema:**
+4. **Prisma Multi-File Schema & DB Invariants:**
    Models live in `prisma/schema/*.prisma` with `camelCase` model/field names and `@map` / `@@map` to `snake_case` Postgres identifiers. Always run `./node_modules/.bin/prisma generate` after schema edits and never modify applied migrations in `prisma/migrations/`.
+   **Single Source of Truth for DB Design:** Before adding tables, FKs, or new modules (`purchase`, `accounting`, `approvals`, `hr`), read `docs/database-invariants.md`, `docs/foreign-key-delete-policy.md`, and `docs/database-hardening-audit.md`.
 
 ---
 

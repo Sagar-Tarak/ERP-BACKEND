@@ -93,6 +93,8 @@ describe("idempotency command guard", () => {
         },
         async () => ({ voucherId: "v-3" }),
       ),
-    ).rejects.toThrow("Idempotency key was already used with a different payload");
+    ).rejects.toThrow(
+      "Idempotency key was already used with a different payload",
+    );
   });
 });

@@ -32,17 +32,29 @@ export async function seedDefaultAccountingSetup(
   userId: string,
   tx: DbExecutor,
 ) {
-  const assetsId = crypto.randomUUID();
-  const currentAssetsId = crypto.randomUUID();
-  const liabilitiesId = crypto.randomUUID();
-  const currentLiabilitiesId = crypto.randomUUID();
-  const dutiesTaxesId = crypto.randomUUID();
-  const equityId = crypto.randomUUID();
-  const incomeId = crypto.randomUUID();
-  const expensesId = crypto.randomUUID();
-  const directExpensesId = crypto.randomUUID();
+  const groups = await tx.accountGroups.findMany({
+    where: { companyId, deletedAt: null },
+    select: { id: true, code: true },
+  });
+  const ledgers = await tx.ledgerAccounts.findMany({
+    where: { companyId, deletedAt: null },
+    select: { id: true, code: true },
+  });
+  const groupIds = new Map(groups.map((row) => [row.code, row.id]));
+  const ledgerIds = new Map(ledgers.map((row) => [row.code, row.id]));
+
+  const assetsId = groupIds.get("AG-001") ?? crypto.randomUUID();
+  const currentAssetsId = groupIds.get("AG-002") ?? crypto.randomUUID();
+  const liabilitiesId = groupIds.get("AG-003") ?? crypto.randomUUID();
+  const currentLiabilitiesId = groupIds.get("AG-004") ?? crypto.randomUUID();
+  const dutiesTaxesId = groupIds.get("AG-005") ?? crypto.randomUUID();
+  const equityId = groupIds.get("AG-006") ?? crypto.randomUUID();
+  const incomeId = groupIds.get("AG-007") ?? crypto.randomUUID();
+  const expensesId = groupIds.get("AG-008") ?? crypto.randomUUID();
+  const directExpensesId = groupIds.get("AG-009") ?? crypto.randomUUID();
 
   await tx.accountGroups.createMany({
+    skipDuplicates: true,
     data: [
       {
         id: assetsId,
@@ -132,16 +144,17 @@ export async function seedDefaultAccountingSetup(
     ],
   });
 
-  const cashId = crypto.randomUUID();
-  const bankLedgerId = crypto.randomUUID();
-  const payableId = crypto.randomUUID();
-  const inputTaxId = crypto.randomUUID();
-  const retainedId = crypto.randomUUID();
-  const purchaseId = crypto.randomUUID();
-  const purchaseReturnId = crypto.randomUUID();
-  const roundOffId = crypto.randomUUID();
+  const cashId = ledgerIds.get("ACC-0001") ?? crypto.randomUUID();
+  const bankLedgerId = ledgerIds.get("ACC-0002") ?? crypto.randomUUID();
+  const payableId = ledgerIds.get("ACC-0004") ?? crypto.randomUUID();
+  const inputTaxId = ledgerIds.get("ACC-0003") ?? crypto.randomUUID();
+  const retainedId = ledgerIds.get("ACC-0005") ?? crypto.randomUUID();
+  const purchaseId = ledgerIds.get("ACC-0006") ?? crypto.randomUUID();
+  const purchaseReturnId = ledgerIds.get("ACC-0007") ?? crypto.randomUUID();
+  const roundOffId = ledgerIds.get("ACC-0008") ?? crypto.randomUUID();
 
   await tx.ledgerAccounts.createMany({
+    skipDuplicates: true,
     data: [
       {
         id: cashId,
@@ -226,8 +239,10 @@ export async function seedDefaultAccountingSetup(
     ],
   });
 
-  await tx.companyAccountingSettings.create({
-    data: {
+  await tx.companyAccountingSettings.upsert({
+    where: { companyId },
+    update: {},
+    create: {
       id: crypto.randomUUID(),
       companyId: companyId,
       defaultPayableAccountId: payableId,

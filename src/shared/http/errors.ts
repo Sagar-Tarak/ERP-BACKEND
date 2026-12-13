@@ -58,8 +58,12 @@ export function formatPrismaError(
 ): { status: number; message: string; data?: Record<string, unknown> } | null {
   if (!err || typeof err !== "object" || !("code" in err)) return null;
 
-  const { code, meta } = err as { code?: string; meta?: Record<string, unknown> };
-  const field = typeof meta?.field_name === "string" ? meta.field_name : undefined;
+  const { code, meta } = err as {
+    code?: string;
+    meta?: Record<string, unknown>;
+  };
+  const field =
+    typeof meta?.field_name === "string" ? meta.field_name : undefined;
   const target = Array.isArray(meta?.target)
     ? meta.target.join(", ")
     : String(meta?.target ?? "field");

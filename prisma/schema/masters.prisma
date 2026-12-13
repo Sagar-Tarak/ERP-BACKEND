@@ -12,9 +12,9 @@ model budgets {
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt       DateTime     @default(now()) @map("updated_at") @db.Timestamp(6)
   companies       companies    @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "budgets_company_id_companies_id_fkey")
-  costCenters     costCenters? @relation(fields: [costCenterId], references: [id], onUpdate: NoAction, map: "budgets_cost_center_id_cost_centers_id_fkey")
+  costCenters     costCenters? @relation(fields: [companyId, costCenterId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "budgets_company_cost_center_fkey")
   users           users?       @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "budgets_created_by_users_id_fkey")
-  departments     departments? @relation(fields: [departmentId], references: [id], onUpdate: NoAction, map: "budgets_department_id_departments_id_fkey")
+  departments     departments? @relation(fields: [companyId, departmentId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "budgets_company_department_fkey")
 
   @@index([companyId, financialYear], map: "budgets_company_fy_idx")
 }
@@ -32,11 +32,12 @@ model costCenters {
   accountLedgerEntries accountLedgerEntries[]
   budgets              budgets[]
   companies            companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "cost_centers_company_id_companies_id_fkey")
-  departments          departments?           @relation(fields: [departmentId], references: [id], onUpdate: NoAction, map: "cost_centers_department_id_departments_id_fkey")
+  departments          departments?           @relation(fields: [companyId, departmentId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "cost_centers_company_department_fkey")
   purchaseRequests     purchaseRequests[]
   voucherEntries       voucherEntries[]
 
   @@unique([companyId, code], map: "cost_centers_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "cost_centers_company_id_uniq")
   @@index([companyId], map: "cost_centers_company_idx")
   @@map("cost_centers")
 }
@@ -60,6 +61,7 @@ model departments {
   voucherEntries       voucherEntries[]
 
   @@unique([companyId, code], map: "departments_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "departments_company_id_uniq")
   @@index([companyId], map: "departments_company_idx")
 }
 
@@ -79,6 +81,7 @@ model itemCategories {
   otherItemCategories itemCategories[] @relation("item_categoriesToitem_categories")
   items               items[]
 
+  @@unique([companyId, id], map: "item_categories_company_id_uniq")
   @@index([companyId], map: "item_categories_company_idx")
   @@index([parentId], map: "item_categories_parent_idx")
   @@map("item_categories")
@@ -109,13 +112,13 @@ model items {
   deletedAt            DateTime?              @map("deleted_at") @db.Timestamp(6)
   purchaseAccountId    String?                @map("purchase_account_id")
   grnItems             grnItems[]
-  itemCategories       itemCategories?        @relation(fields: [categoryId], references: [id], onUpdate: NoAction, map: "items_category_id_item_categories_id_fkey")
+  itemCategories       itemCategories?        @relation(fields: [companyId, categoryId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "items_company_category_fkey")
   companies            companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "items_company_id_companies_id_fkey")
   users                users?                 @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "items_created_by_users_id_fkey")
-  ledgerAccounts       ledgerAccounts?        @relation(fields: [purchaseAccountId], references: [id], onUpdate: NoAction, map: "items_purchase_account_id_ledger_accounts_id_fkey")
+  ledgerAccounts       ledgerAccounts?        @relation(fields: [companyId, purchaseAccountId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "items_company_purchase_account_fkey")
   taxGroups            taxGroups?             @relation(fields: [taxGroupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "items_tax_group_id_tax_groups_id_fkey")
-  taxRates             taxRates?              @relation(fields: [taxRateId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "items_tax_rate_id_tax_rates_id_fkey")
-  unitsOfMeasure       unitsOfMeasure?        @relation(fields: [uomId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "items_uom_id_units_of_measure_id_fkey")
+  taxRates             taxRates?              @relation(fields: [companyId, taxRateId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "items_company_tax_rate_fkey")
+  unitsOfMeasure       unitsOfMeasure?        @relation(fields: [companyId, uomId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "items_company_uom_fkey")
   purchaseInvoiceItems purchaseInvoiceItems[]
   purchaseOrderItems   purchaseOrderItems[]
   purchaseRequestItems purchaseRequestItems[]
@@ -149,6 +152,7 @@ model paymentTerms {
 
   @@unique([companyId, code], map: "payment_terms_company_code_uniq", where: raw("(deleted_at IS NULL)"))
   @@unique([companyId], map: "payment_terms_one_default_per_company", where: raw("(is_default = true AND deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "payment_terms_company_id_uniq")
   @@index([companyId], map: "payment_terms_company_idx")
   @@map("payment_terms")
 }
@@ -243,8 +247,8 @@ model suppliers {
   supplierItems        supplierItems[]
   companies            companies           @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "suppliers_company_id_companies_id_fkey")
   users                users?              @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "suppliers_created_by_users_id_fkey")
-  ledgerAccounts       ledgerAccounts?     @relation(fields: [payableAccountId], references: [id], onUpdate: NoAction, map: "suppliers_payable_account_id_ledger_accounts_id_fkey")
-  paymentTermsRelation paymentTerms?       @relation(fields: [paymentTermsId], references: [id], onUpdate: NoAction, map: "suppliers_payment_terms_id_payment_terms_id_fkey")
+  ledgerAccounts       ledgerAccounts?     @relation(fields: [companyId, payableAccountId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "suppliers_company_payable_account_fkey")
+  paymentTermsRelation paymentTerms?       @relation(fields: [companyId, paymentTermsId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "suppliers_company_payment_terms_fkey")
   vendorQuotations     vendorQuotations[]
 
   @@unique([companyId, code], map: "suppliers_company_code_uniq", where: raw("(deleted_at IS NULL)"))
@@ -300,10 +304,11 @@ model taxRates {
   purchaseReturnItems  purchaseReturnItems[]
   taxGroupRates        taxGroupRates[]
   companies            companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "tax_rates_company_id_companies_id_fkey")
-  ledgerAccounts       ledgerAccounts?        @relation(fields: [inputTaxAccountId], references: [id], onUpdate: NoAction, map: "tax_rates_input_tax_account_id_ledger_accounts_id_fkey")
+  ledgerAccounts       ledgerAccounts?        @relation(fields: [companyId, inputTaxAccountId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "tax_rates_company_input_tax_account_fkey")
   vendorQuotationItems vendorQuotationItems[]
 
   @@unique([companyId, code], map: "tax_rates_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "tax_rates_company_id_uniq")
   @@index([companyId], map: "tax_rates_company_idx")
   @@map("tax_rates")
 }
@@ -331,6 +336,7 @@ model unitsOfMeasure {
   vendorQuotationItems                                  vendorQuotationItems[]
 
   @@unique([companyId, abbreviation], map: "uom_company_abbrev_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "units_of_measure_company_id_uniq")
   @@index([companyId], map: "uom_company_idx")
   @@map("units_of_measure")
 }
@@ -377,6 +383,149 @@ model warehouses {
   @@unique([companyId, code], map: "warehouses_company_code_uniq", where: raw("(deleted_at IS NULL)"))
   @@unique([companyId], map: "warehouses_one_default_per_company", where: raw("(is_default = true AND deleted_at IS NULL)"))
   @@index([companyId], map: "warehouses_company_idx")
+}
+
+model states {
+  id           String     @id
+  companyId    String     @map("company_id")
+  code         String
+  name         String
+  gstStateCode String?    @map("gst_state_code")
+  country      String     @default("IN")
+  isActive     Boolean    @default(true) @map("is_active")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime   @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt    DateTime?  @map("deleted_at") @db.Timestamp(6)
+  branches     branches[]
+  companies    companies  @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "states_company_id_companies_id_fkey")
+
+  @@unique([companyId, code], map: "states_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "states_company_id_uniq")
+  @@index([companyId], map: "states_company_idx")
+}
+
+model branches {
+  id           String    @id
+  companyId    String    @map("company_id")
+  code         String
+  name         String
+  gstin        String?
+  addressLine1 String?   @map("address_line1")
+  addressLine2 String?   @map("address_line2")
+  city         String?
+  stateId      String?   @map("state_id")
+  country      String    @default("IN")
+  postalCode   String?   @map("postal_code")
+  phone        String?
+  email        String?
+  isDefault    Boolean   @default(false) @map("is_default")
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamp(6)
+  companies    companies @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "branches_company_id_companies_id_fkey")
+  states       states?   @relation(fields: [companyId, stateId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "branches_company_state_fkey")
+
+  @@unique([companyId, code], map: "branches_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId], map: "branches_one_default_per_company", where: raw("(is_default = true AND deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "branches_company_id_uniq")
+  @@index([companyId], map: "branches_company_idx")
+}
+
+model hsnCodes {
+  id          String    @id
+  companyId   String    @map("company_id")
+  code        String
+  description String
+  gstRate     Decimal   @map("gst_rate") @db.Decimal(5, 2)
+  cgstRate    Decimal   @map("cgst_rate") @db.Decimal(5, 2)
+  sgstRate    Decimal   @map("sgst_rate") @db.Decimal(5, 2)
+  igstRate    Decimal   @map("igst_rate") @db.Decimal(5, 2)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamp(6)
+  companies   companies @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "hsn_codes_company_id_companies_id_fkey")
+
+  @@unique([companyId, code], map: "hsn_codes_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "hsn_codes_company_id_uniq")
+  @@index([companyId], map: "hsn_codes_company_idx")
+  @@map("hsn_codes")
+}
+
+model sacCodes {
+  id          String    @id
+  companyId   String    @map("company_id")
+  code        String
+  description String
+  gstRate     Decimal   @map("gst_rate") @db.Decimal(5, 2)
+  cgstRate    Decimal   @map("cgst_rate") @db.Decimal(5, 2)
+  sgstRate    Decimal   @map("sgst_rate") @db.Decimal(5, 2)
+  igstRate    Decimal   @map("igst_rate") @db.Decimal(5, 2)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamp(6)
+  companies   companies @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "sac_codes_company_id_companies_id_fkey")
+
+  @@unique([companyId, code], map: "sac_codes_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "sac_codes_company_id_uniq")
+  @@index([companyId], map: "sac_codes_company_idx")
+  @@map("sac_codes")
+}
+
+model termsAndConditions {
+  id           String         @id
+  companyId    String         @map("company_id")
+  code         String
+  title        String
+  documentType terms_doc_type @default(GENERAL) @map("document_type")
+  content      String
+  isDefault    Boolean        @default(false) @map("is_default")
+  isActive     Boolean        @default(true) @map("is_active")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime       @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt    DateTime?      @map("deleted_at") @db.Timestamp(6)
+  companies    companies      @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "terms_and_conditions_company_id_companies_id_fkey")
+
+  @@unique([companyId, code], map: "terms_and_conditions_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "terms_and_conditions_company_id_uniq")
+  @@index([companyId, documentType], map: "terms_and_conditions_doc_type_idx")
+  @@map("terms_and_conditions")
+}
+
+model reasons {
+  id          String          @id
+  companyId   String          @map("company_id")
+  code        String
+  name        String
+  category    reason_category @default(general)
+  description String?
+  isActive    Boolean         @default(true) @map("is_active")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime        @default(now()) @map("updated_at") @db.Timestamp(6)
+  deletedAt   DateTime?       @map("deleted_at") @db.Timestamp(6)
+  companies   companies       @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "reasons_company_id_companies_id_fkey")
+
+  @@unique([companyId, code], map: "reasons_company_code_uniq", where: raw("(deleted_at IS NULL)"))
+  @@unique([companyId, id], map: "reasons_company_id_uniq")
+  @@index([companyId, category], map: "reasons_company_category_idx")
+}
+
+enum terms_doc_type {
+  PR
+  RFQ
+  PO
+  GRN
+  INV
+  GENERAL
+}
+
+enum reason_category {
+  cancellation
+  rejection
+  return
+  general
 }
 
 enum address_type {

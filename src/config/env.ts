@@ -31,9 +31,12 @@ const schema = z.object({
   DEV_COMPANY_NAME: z.string().default("Apex Precision Engineering Pvt. Ltd."),
   DEV_COMPANY_SLUG: z.string().default("apex-precision"),
   DEV_COMPANY_EMAIL: z.string().email().default("procurement@apexprecision.in"),
-  DEV_ADMIN_NAME: z.string().default("Rajesh Sharma"),
-  DEV_ADMIN_EMAIL: z.string().email().default("rajesh@apexprecision.in"),
-  DEV_ADMIN_PASSWORD: z.string().min(12).default("ApexAdmin@2026"),
+  DEV_OWNER_NAME: z.string().default("Purchase Owner"),
+  DEV_OWNER_EMAIL: z.string().email().default("owner@purchase.local"),
+  DEV_OWNER_PASSWORD: z.string().min(12).default("PurchaseOwner123"),
+  DEV_ADMIN_NAME: z.string().default("Purchase Admin"),
+  DEV_ADMIN_EMAIL: z.string().email().default("admin@purchase.local"),
+  DEV_ADMIN_PASSWORD: z.string().min(12).default("PurchaseAdmin123"),
 });
 
 export function parseEnv(input: Record<string, unknown>) {

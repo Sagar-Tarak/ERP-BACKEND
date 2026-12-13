@@ -10,9 +10,10 @@ describe("fiscal period lock guard", () => {
       financialYears: { findFirst: async () => null },
     } as unknown as DbExecutor;
 
-    expect(
-      await assertOpenFiscalPeriod("cmp-1", date, { executor }),
-    ).toEqual({ financialYearId: null, financialPeriodId: null });
+    expect(await assertOpenFiscalPeriod("cmp-1", date, { executor })).toEqual({
+      financialYearId: null,
+      financialPeriodId: null,
+    });
   });
 
   test("rejects closed financial year and locked period", async () => {

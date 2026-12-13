@@ -75,7 +75,9 @@ function parseValue(column: QueryColumn, value: string) {
   return VALUE_PARSERS[column.type](column, value);
 }
 
-export async function executeQuery<T extends Record<string, unknown> = Record<string, unknown>>(
+export async function executeQuery<
+  T extends Record<string, unknown> = Record<string, unknown>,
+>(
   config: QueryConfig,
   companyId: string | undefined,
   rawQuery: Record<string, unknown>,

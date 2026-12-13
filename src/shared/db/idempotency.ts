@@ -51,12 +51,23 @@ export async function withIdempotency<T extends Prisma.InputJsonValue>(
 ): Promise<T> {
   const purpose = request.purpose.trim();
   const key = request.key.trim();
-  if (!request.companyId || !purpose || purpose.length > 100 || !key || key.length > 200) {
+  if (
+    !request.companyId ||
+    !purpose ||
+    purpose.length > 100 ||
+    !key ||
+    key.length > 200
+  ) {
     throw AppError.badRequest("Invalid idempotency scope or key");
   }
 
   const requestHash = hashRequestPayload(request.payload);
-  const lockKey = JSON.stringify(["idempotency", request.companyId, purpose, key]);
+  const lockKey = JSON.stringify([
+    "idempotency",
+    request.companyId,
+    purpose,
+    key,
+  ]);
 
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
 

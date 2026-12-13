@@ -1,6 +1,7 @@
 import { prisma } from "../../../db/prisma";
 import { runInTransaction } from "../../../db/after-commit";
 import { Prisma } from "../../../generated/prisma/client";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow, serializeRows } from "../../../shared/db/serialize";
 import {
@@ -11,7 +12,10 @@ import {
 import { generateNextCode } from "../../../shared/engines/code-generator";
 import { AppError } from "../../../shared/http/errors";
 import { suppliersQueryConfig } from "./suppliers.query.config";
-import type { CreateSupplierInput, UpdateSupplierInput } from "./suppliers.schema";
+import type {
+  CreateSupplierInput,
+  UpdateSupplierInput,
+} from "./suppliers.schema";
 
 export * from "./supplier-subresources.service";
 
@@ -40,6 +44,17 @@ export async function listSuppliers(
   query: Record<string, unknown>,
 ) {
   return executeQuery(suppliersQueryConfig, companyId, query);
+}
+
+export async function lookupSuppliers(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("suppliers", companyId, query, {
+    select: { id: true, name: true, code: true },
+    searchFields: ["name", "code"],
+    activeFilter: { status: "active" },
+  });
 }
 
 export async function getSupplierById(companyId: string, id: string) {
@@ -83,7 +98,8 @@ export async function createSupplier(
         ...fields,
         paymentTermsId: data.paymentTermsId ?? null,
         payableAccountId: data.payableAccountId ?? null,
-        creditLimit: creditLimit !== undefined ? String(creditLimit) : undefined,
+        creditLimit:
+          creditLimit !== undefined ? String(creditLimit) : undefined,
         customFields: customFields as Prisma.InputJsonValue | undefined,
         createdBy: userId,
       },
@@ -128,7 +144,9 @@ export async function updateSupplier(
     where: { id },
     data: {
       ...fields,
-      ...(creditLimit !== undefined ? { creditLimit: String(creditLimit) } : {}),
+      ...(creditLimit !== undefined
+        ? { creditLimit: String(creditLimit) }
+        : {}),
       ...(customFields !== undefined
         ? { customFields: customFields as Prisma.InputJsonValue }
         : {}),

@@ -1,13 +1,12 @@
 import type { Request, Response, NextFunction } from "express";
 import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../lib/auth";
-import { prisma } from "../db/prisma";
-import { env } from "../config/env";
-import { ROLE_PERMISSIONS, type CompanyRole } from "../config/permissions";
+import { loadAuthority } from "../core/access/load-authority";
+import type { CompanyRole } from "../config/permissions";
 import { fail } from "../shared/http/response";
 import { setRequestContextValues } from "../shared/context/request-context";
 
-export { ROLE_PERMISSIONS, type CompanyRole };
+export type { CompanyRole };
 
 /**
  * Verifies the better-auth session and attaches `res.locals.user` & `res.locals.session`.
@@ -32,98 +31,77 @@ export async function requireAuth(
   next();
 }
 
-/**
- * Verifies `x-company-id` header (or `companyId` query) and confirms the
- * authenticated user is an active member of that company.
- */
-type Membership = {
-  role: CompanyRole;
-  isActive: boolean;
-  companies: { isActive: boolean; timezone: string };
-};
-
-export function createRequireCompany(
-  findMembership: (
-    companyId: string,
-    userId: string,
-  ) => Promise<Membership | null>,
+/** Tenant context is resolved by the server; headers can never select another company. */
+export async function requestAuthority(res: Response) {
+  if (!res.locals.authoritySnapshot)
+    res.locals.authoritySnapshot = await loadAuthority(res.locals.user.id);
+  return res.locals.authoritySnapshot;
+}
+export async function requireCompany(
+  req: Request,
+  res: Response,
+  next: NextFunction,
 ) {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    const user = res.locals.user;
-    if (!user) {
-      fail(res, 401, "Unauthorized");
-      return;
-    }
-
-    const headerVal = req.headers["x-company-id"];
-    const queryVal = req.query.companyId;
-    const companyId =
-      typeof headerVal === "string" && headerVal.trim()
-        ? headerVal.trim()
-        : typeof queryVal === "string" && queryVal.trim()
-          ? queryVal.trim()
-          : null;
-
-    if (!companyId) {
-      fail(res, 400, "Missing x-company-id header");
-      return;
-    }
-
-    const membership = await findMembership(companyId, user.id);
-
-    if (!membership || !membership.isActive || !membership.companies.isActive) {
-      fail(res, 403, "Forbidden: no active access to this company");
-      return;
-    }
-
-    res.locals.companyId = companyId;
-    res.locals.companyRole = membership.role;
-    setRequestContextValues({
-      companyId,
-      companyRole: membership.role,
-      timezone: membership.companies.timezone,
-    });
-    next();
-  };
+  if (!res.locals.user) {
+    fail(res, 401, "Unauthorized");
+    return;
+  }
+  const { member, contextError } = await requestAuthority(res);
+  if (contextError) {
+    fail(res, 409, contextError);
+    return;
+  }
+  if (!member) {
+    fail(res, 403, "No active company membership");
+    return;
+  }
+  const requested = req.headers["x-company-id"] ?? req.query.companyId;
+  if (requested && requested !== member.companyId) {
+    fail(res, 403, "Company context mismatch");
+    return;
+  }
+  res.locals.companyId = member.companyId;
+  res.locals.companyRole = member.role;
+  setRequestContextValues({
+    companyId: member.companyId,
+    companyRole: member.role,
+    timezone: member.companies.timezone,
+  });
+  next();
 }
-
-export const requireCompany = createRequireCompany((companyId, userId) =>
-  prisma.companyUsers.findFirst({
-    where: { companyId, userId },
-    select: {
-      role: true,
-      isActive: true,
-      companies: { select: { isActive: true, timezone: true } },
-    },
-  }),
-);
-
-export function isSuperAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  return env.SUPER_ADMIN_EMAILS.has(email.toLowerCase());
-}
-
-/**
- * Super-admin guard — must be used after `requireAuth`.
- */
-export function requireSuperAdmin(
+/** Super-admin guard — must be used after requireAuth. */
+export async function requireSuperAdmin(
   _req: Request,
   res: Response,
   next: NextFunction,
 ) {
-  const user = res.locals.user;
-  if (!user || !isSuperAdminEmail(user.email)) {
+  if (
+    !res.locals.user ||
+    !(await requestAuthority(res)).authority.isSuperAdmin
+  ) {
     fail(res, 403, "Forbidden: super admin access required");
     return;
   }
   next();
 }
-
 export function requirePermission(permission: string) {
   return (_req: Request, res: Response, next: NextFunction) => {
-    const role = res.locals.companyRole;
-    if (!role || !ROLE_PERMISSIONS[role]?.includes(permission)) {
-      fail(res, 403, "Forbidden: insufficient role permissions");
+    if (!res.locals.authoritySnapshot?.authority.can(permission)) {
+      fail(res, 403, "Forbidden: insufficient permissions");
+      return;
+    }
+    next();
+  };
+}
+
+export function requireAnyPermission(permissions: string[]) {
+  return (_req: Request, res: Response, next: NextFunction) => {
+    const authority = res.locals.authoritySnapshot?.authority;
+    if (
+      !authority ||
+      !permissions.some((permission) => authority.can(permission))
+    ) {
+      fail(res, 403, "Forbidden: insufficient permissions");
       return;
     }
     next();

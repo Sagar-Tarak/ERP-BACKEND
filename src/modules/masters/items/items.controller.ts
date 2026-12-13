@@ -10,6 +10,14 @@ export async function list(_req: Request, res: Response) {
   paginated(res, rows, meta);
 }
 
+export async function lookup(_req: Request, res: Response) {
+  const rows = await service.lookupItems(
+    res.locals.companyId,
+    res.locals.validatedQuery,
+  );
+  ok(res, rows);
+}
+
 export async function getById(_req: Request, res: Response) {
   const record = await service.getItemById(
     res.locals.companyId,

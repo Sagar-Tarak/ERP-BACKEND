@@ -3,18 +3,19 @@ import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { env } from "./config/env";
-import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
+import { toNodeHandler } from "better-auth/node";
 import { prisma } from "./db/prisma";
 import { auth } from "./lib/auth";
 import { httpLogger } from "./lib/logger";
-import { isSuperAdminEmail } from "./middleware/auth";
-import { ROLE_PERMISSIONS } from "./config/permissions";
+import { requireAuth, requestAuthority } from "./middleware/auth";
+import { buildUserNavigation } from "./config/navigation";
 import { errorHandler } from "./shared/http/errors";
 import { fail } from "./shared/http/response";
 import { requestContextMiddleware } from "./shared/context/request-context";
 import apiRouter from "./routes/api.routes";
 
 const app = express();
+app.disable("etag");
 app.use(helmet());
 
 app.use(
@@ -55,75 +56,46 @@ app.get("/health", async (_req, res) => {
   }
 });
 
-app.get("/api/me", async (req, res) => {
-  const session = await auth.api.getSession({
-    headers: fromNodeHeaders(req.headers),
-  });
-  if (!session) {
-    res.json(null);
-    return;
-  }
-  const superAdmin = isSuperAdminEmail(session.user.email);
-
-  const memberships = (
-    await prisma.companyUsers.findMany({
-      where: {
-        userId: session.user.id,
-        isActive: true,
-        companies: { isActive: true },
-      },
-      select: {
-        role: true,
-        companies: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            defaultCurrency: true,
-            fiscalYearStart: true,
-          },
-        },
-      },
-    })
-  ).map(({ role, companies: company }) => ({
-    id: company.id,
-    name: company.name,
-    slug: company.slug,
-    role,
-    defaultCurrency: company.defaultCurrency,
-    fiscalYearStart: company.fiscalYearStart,
-  }));
-
-  const activeHeader = req.headers["x-company-id"];
-  const requestedCompanyId =
-    typeof activeHeader === "string" && activeHeader.trim()
-      ? activeHeader.trim()
-      : null;
-  const activeMembership =
-    memberships.find((m) => m.id === requestedCompanyId) ??
-    memberships[0] ??
-    null;
-
-  const roles = superAdmin
-    ? ["SUPER_ADMIN"]
-    : activeMembership
-      ? [activeMembership.role]
-      : ["USER"];
-
-  const permissions = superAdmin
-    ? ["*"]
-    : activeMembership
-      ? (ROLE_PERMISSIONS[activeMembership.role] ?? [])
-      : [];
-
+app.get("/api/me", requireAuth, async (_req, res) => {
+  const { authority, member, memberships, contextError } =
+    await requestAuthority(res);
   res.json({
-    session: session.session,
+    session: res.locals.session,
     user: {
-      ...session.user,
-      isSuperAdmin: superAdmin,
-      roles,
-      permissions,
-      companies: memberships,
+      ...res.locals.user,
+      isSuperAdmin: authority.isSuperAdmin,
+      roles: authority.isSuperAdmin
+        ? ["SUPER_ADMIN"]
+        : member
+          ? [member.role]
+          : ["USER"],
+      permissions: authority.permissions,
+      companyId: member?.companyId ?? null,
+      authorityRevision: member?.companies.authorityRevision ?? 0,
+      contextError: authority.isSuperAdmin ? null : contextError,
+      companies: memberships.map((m) => ({
+        id: m.companyId,
+        name: m.companies.name,
+        slug: m.companies.slug,
+        role: m.role,
+        defaultCurrency: m.companies.defaultCurrency,
+        fiscalYearStart: m.companies.fiscalYearStart,
+      })),
+    },
+    navigation: buildUserNavigation(
+      authority.permissions,
+      authority.isSuperAdmin,
+    ),
+  });
+});
+app.get("/api/navigation/me", requireAuth, async (_req, res) => {
+  const { authority } = await requestAuthority(res);
+  res.json({
+    data: {
+      navigation: buildUserNavigation(
+        authority.permissions,
+        authority.isSuperAdmin,
+      ),
     },
   });
 });

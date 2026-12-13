@@ -5,31 +5,43 @@ import { AppError } from "../http/errors";
 export type TenantModel =
   | "accountGroups"
   | "bankAccounts"
+  | "branches"
   | "budgets"
   | "costCenters"
   | "departments"
   | "financialYears"
+  | "hsnCodes"
   | "itemCategories"
   | "items"
   | "ledgerAccounts"
   | "paymentTerms"
+  | "reasons"
+  | "sacCodes"
+  | "states"
   | "suppliers"
   | "taxGroups"
   | "taxRates"
+  | "termsAndConditions"
   | "unitsOfMeasure"
   | "warehouses";
 
 const SOFT_DELETE_MODELS = new Set<TenantModel>([
   "accountGroups",
   "bankAccounts",
+  "branches",
   "costCenters",
   "departments",
+  "hsnCodes",
   "itemCategories",
   "items",
   "ledgerAccounts",
+  "reasons",
+  "sacCodes",
+  "states",
   "suppliers",
   "taxGroups",
   "taxRates",
+  "termsAndConditions",
   "paymentTerms",
   "unitsOfMeasure",
   "warehouses",

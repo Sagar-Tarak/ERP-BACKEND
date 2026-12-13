@@ -26,10 +26,7 @@ export async function updatePlan(req: Request, res: Response) {
   const user = res.locals.user;
   const data = req.body;
 
-  const updated = await service.updatePlan(
-    res.locals.validatedParams.id,
-    data,
-  );
+  const updated = await service.updatePlan(res.locals.validatedParams.id, data);
   await service.recordAuditLog({
     userId: user.id,
     action: "update",
@@ -42,9 +39,7 @@ export async function updatePlan(req: Request, res: Response) {
 
 export async function deletePlan(req: Request, res: Response) {
   const user = res.locals.user;
-  const deleted = await service.deletePlan(
-    res.locals.validatedParams.id,
-  );
+  const deleted = await service.deletePlan(res.locals.validatedParams.id);
   await service.recordAuditLog({
     userId: user.id,
     action: "delete",

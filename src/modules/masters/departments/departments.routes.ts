@@ -7,8 +7,10 @@ import {
   validateQuery,
   listQuerySchema,
 } from "../../../shared/validation/validate";
+import { lookupQuerySchema } from "../../../shared/db/lookup";
 import * as schema from "./departments.schema";
 import {
+  requireAnyPermission,
   requireAuth,
   requireCompany,
   requirePermission,
@@ -18,24 +20,41 @@ import * as controller from "./departments.controller";
 const router = Router();
 router.use(requireAuth, requireCompany, auditMutations("departments"));
 
-router.get("/", validateQuery(listQuerySchema), controller.list);
+router.get(
+  "/lookup",
+  requireAnyPermission(["masters:lookup", "masters:read"]),
+  validateQuery(lookupQuerySchema),
+  controller.lookup,
+);
+router.get(
+  "/",
+  requirePermission("masters:read"),
+  validateQuery(listQuerySchema),
+  controller.list,
+);
+router.get(
+  "/:id",
+  requirePermission("masters:read"),
+  validateParams(idParamSchema),
+  controller.getById,
+);
 router.post(
   "/",
-  requirePermission("masters:inventory:delete"),
+  requirePermission("masters:inventory:write"),
   validateBody(schema.createDepartmentSchema),
   controller.create,
 );
 router.put(
   "/:id",
   validateParams(idParamSchema),
-  requirePermission("masters:inventory:delete"),
+  requirePermission("masters:inventory:write"),
   validateBody(schema.updateDepartmentSchema),
   controller.update,
 );
 router.delete(
   "/:id",
   validateParams(idParamSchema),
-  requirePermission("masters:finance:delete"),
+  requirePermission("masters:inventory:delete"),
   controller.remove,
 );
 

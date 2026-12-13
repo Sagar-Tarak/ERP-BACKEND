@@ -10,6 +10,22 @@ export async function list(_req: Request, res: Response) {
   ok(res, data);
 }
 
+export async function lookup(_req: Request, res: Response) {
+  const data = await service.lookupUoms(
+    res.locals.companyId,
+    res.locals.validatedQuery,
+  );
+  ok(res, data);
+}
+
+export async function getById(_req: Request, res: Response) {
+  const record = await service.getUomById(
+    res.locals.companyId,
+    res.locals.validatedParams.id,
+  );
+  ok(res, record);
+}
+
 export async function create(req: Request, res: Response) {
   const record = await service.createUom(res.locals.companyId, req.body);
   created(res, record);

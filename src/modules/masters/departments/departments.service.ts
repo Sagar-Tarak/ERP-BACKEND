@@ -1,11 +1,17 @@
 import { prisma } from "../../../db/prisma";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
+import { serializeRow } from "../../../shared/db/serialize";
 import {
+  assertUniqueInCompany,
   assertUserInCompany,
   findTenantRecordOrThrow,
   softDeleteTenantRecord,
 } from "../../../shared/db/tenant-guard";
-import { generateNextCode } from "../../../shared/engines/code-generator";
+import {
+  generateNextCode,
+  type DbExecutor,
+} from "../../../shared/engines/code-generator";
 import { departmentsQueryConfig } from "./departments.query.config";
 import type {
   CreateDepartmentInput,
@@ -20,14 +26,49 @@ export async function listDepartments(
   return rows;
 }
 
+export async function lookupDepartments(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("departments", companyId, query, {
+    select: { id: true, name: true, code: true },
+    searchFields: ["name", "code"],
+  });
+}
+
+export async function getDepartmentById(companyId: string, id: string) {
+  const record = await findTenantRecordOrThrow(
+    "departments",
+    id,
+    companyId,
+    "Department",
+  );
+  return serializeRow(record);
+}
+
 export async function createDepartment(
   companyId: string,
   data: CreateDepartmentInput,
+  executor: DbExecutor = prisma,
 ) {
-  await assertUserInCompany(data.headUserId, companyId, "Department head");
-  const code = await generateNextCode(companyId, "DEPARTMENT");
+  await assertUserInCompany(
+    data.headUserId,
+    companyId,
+    "Department head",
+    executor,
+  );
+  await assertUniqueInCompany(
+    "departments",
+    companyId,
+    "name",
+    { equals: data.name, mode: "insensitive" },
+    undefined,
+    "Department name",
+    executor,
+  );
+  const code = await generateNextCode(companyId, "DEPARTMENT", { executor });
 
-  return prisma.departments.create({
+  return executor.departments.create({
     data: { id: crypto.randomUUID(), companyId, code, ...data },
   });
 }
@@ -36,11 +77,34 @@ export async function updateDepartment(
   companyId: string,
   id: string,
   data: UpdateDepartmentInput,
+  executor: DbExecutor = prisma,
 ) {
-  await assertUserInCompany(data.headUserId, companyId, "Department head");
-  await findTenantRecordOrThrow("departments", id, companyId, "Department");
+  await assertUserInCompany(
+    data.headUserId,
+    companyId,
+    "Department head",
+    executor,
+  );
+  await findTenantRecordOrThrow(
+    "departments",
+    id,
+    companyId,
+    "Department",
+    executor,
+  );
+  if (data.name !== undefined) {
+    await assertUniqueInCompany(
+      "departments",
+      companyId,
+      "name",
+      { equals: data.name, mode: "insensitive" },
+      id,
+      "Department name",
+      executor,
+    );
+  }
 
-  return prisma.departments.update({
+  return executor.departments.update({
     where: { id },
     data: { ...data, updatedAt: new Date() },
   });

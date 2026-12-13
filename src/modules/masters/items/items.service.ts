@@ -1,5 +1,6 @@
 import { prisma } from "../../../db/prisma";
 import { Prisma } from "../../../generated/prisma/client";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow } from "../../../shared/db/serialize";
 import {
@@ -19,6 +20,16 @@ export async function listItems(
   return executeQuery(itemsQueryConfig, companyId, query);
 }
 
+export async function lookupItems(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("items", companyId, query, {
+    select: { id: true, name: true, code: true, type: true },
+    searchFields: ["name", "code"],
+  });
+}
+
 export async function getItemById(companyId: string, id: string) {
   const row = await prisma.items.findFirst({
     where: { id, companyId, deletedAt: null },
@@ -32,10 +43,20 @@ async function assertItemReferences(
   data: Partial<CreateItemInput>,
 ) {
   await Promise.all([
-    assertBelongsToCompany("itemCategories", data.categoryId, companyId, "Category"),
+    assertBelongsToCompany(
+      "itemCategories",
+      data.categoryId,
+      companyId,
+      "Category",
+    ),
     assertBelongsToCompany("unitsOfMeasure", data.uomId, companyId, "UOM"),
     assertBelongsToCompany("taxRates", data.taxRateId, companyId, "Tax rate"),
-    assertBelongsToCompany("taxGroups", data.taxGroupId, companyId, "Tax group"),
+    assertBelongsToCompany(
+      "taxGroups",
+      data.taxGroupId,
+      companyId,
+      "Tax group",
+    ),
     assertBelongsToCompany(
       "ledgerAccounts",
       data.purchaseAccountId,
@@ -67,7 +88,9 @@ export async function createItem(
       taxGroupId: data.taxGroupId ?? null,
       purchaseAccountId: data.purchaseAccountId ?? null,
       standardPrice:
-        data.standardPrice !== undefined ? String(data.standardPrice) : undefined,
+        data.standardPrice !== undefined
+          ? String(data.standardPrice)
+          : undefined,
       minOrderQuantity:
         data.minOrderQuantity !== undefined
           ? String(data.minOrderQuantity)
@@ -97,7 +120,9 @@ export async function updateItem(
     data: {
       ...data,
       standardPrice:
-        data.standardPrice !== undefined ? String(data.standardPrice) : undefined,
+        data.standardPrice !== undefined
+          ? String(data.standardPrice)
+          : undefined,
       minOrderQuantity:
         data.minOrderQuantity !== undefined
           ? String(data.minOrderQuantity)

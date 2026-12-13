@@ -15,8 +15,20 @@ import suppliersRouter from "../modules/masters/suppliers/suppliers.routes";
 import accountGroupsRouter from "../modules/masters/account-groups/account-groups.routes";
 import ledgersRouter from "../modules/masters/ledgers/ledgers.routes";
 import bankAccountsRouter from "../modules/masters/bank-accounts/bank-accounts.routes";
+import statesRouter from "../modules/masters/states/states.routes";
+import branchesRouter from "../modules/masters/branches/branches.routes";
+import hsnCodesRouter from "../modules/masters/hsn-codes/hsn-codes.routes";
+import sacCodesRouter from "../modules/masters/sac-codes/sac-codes.routes";
+import termsRouter from "../modules/masters/terms-and-conditions/terms-and-conditions.routes";
+import reasonsRouter from "../modules/masters/reasons/reasons.routes";
 
+import accessRouter from "../core/access/access.routes";
+import metaRouter from "../core/meta/meta.routes";
+import fiscalRouter from "../modules/accounting/fiscal/fiscal.routes";
 const apiRouter = Router();
+apiRouter.use("/companies", accessRouter);
+apiRouter.use("/meta", metaRouter);
+apiRouter.use("/accounting/fiscal-years", fiscalRouter);
 
 apiRouter.use("/companies", companiesRouter);
 apiRouter.use("/platform", platformRouter);
@@ -34,5 +46,11 @@ apiRouter.use("/masters/suppliers", suppliersRouter);
 apiRouter.use("/masters/account-groups", accountGroupsRouter);
 apiRouter.use("/masters/ledgers", ledgersRouter);
 apiRouter.use("/masters/bank-accounts", bankAccountsRouter);
+apiRouter.use("/masters/states", statesRouter);
+apiRouter.use("/masters/branches", branchesRouter);
+apiRouter.use("/masters/hsn-codes", hsnCodesRouter);
+apiRouter.use("/masters/sac-codes", sacCodesRouter);
+apiRouter.use("/masters/terms-and-conditions", termsRouter);
+apiRouter.use("/masters/reasons", reasonsRouter);
 
 export default apiRouter;

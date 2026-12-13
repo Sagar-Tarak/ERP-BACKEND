@@ -16,9 +16,9 @@ import type {
   CodeConfigInput,
 } from "./code-configurations.schema";
 
-function withFormattedDate<T extends { dateFormat: codeConfigurations["dateFormat"] }>(
-  row: T,
-) {
+function withFormattedDate<
+  T extends { dateFormat: codeConfigurations["dateFormat"] },
+>(row: T) {
   return { ...row, dateFormat: fromPrismaDateFormat(row.dateFormat) };
 }
 

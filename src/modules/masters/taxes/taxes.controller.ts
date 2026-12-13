@@ -10,6 +10,38 @@ export async function listRates(_req: Request, res: Response) {
   ok(res, data);
 }
 
+export async function lookupRates(_req: Request, res: Response) {
+  const data = await service.lookupTaxRates(
+    res.locals.companyId,
+    res.locals.validatedQuery,
+  );
+  ok(res, data);
+}
+
+export async function getRateById(_req: Request, res: Response) {
+  const record = await service.getTaxRateById(
+    res.locals.companyId,
+    res.locals.validatedParams.id,
+  );
+  ok(res, record);
+}
+
+export async function lookupGroups(_req: Request, res: Response) {
+  const data = await service.lookupTaxGroups(
+    res.locals.companyId,
+    res.locals.validatedQuery,
+  );
+  ok(res, data);
+}
+
+export async function getGroupById(_req: Request, res: Response) {
+  const record = await service.getTaxGroupById(
+    res.locals.companyId,
+    res.locals.validatedParams.id,
+  );
+  ok(res, record);
+}
+
 export async function createRate(req: Request, res: Response) {
   const record = await service.createTaxRate(res.locals.companyId, req.body);
   created(res, record);

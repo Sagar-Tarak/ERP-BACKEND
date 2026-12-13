@@ -1,4 +1,7 @@
-import { activeOnlyAlias, defineQueryConfig } from "../../../shared/db/query-engine";
+import {
+  activeOnlyAlias,
+  defineQueryConfig,
+} from "../../../shared/db/query-engine";
 
 export const costCentersQueryConfig = defineQueryConfig({
   model: "costCenters",

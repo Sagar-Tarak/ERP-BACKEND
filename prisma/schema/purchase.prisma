@@ -14,7 +14,7 @@ model goodsReceiptNotes {
   updatedBy                               String?            @map("updated_by")
   createdAt                               DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt                               DateTime           @default(now()) @map("updated_at") @db.Timestamp(6)
-  companies                               companies          @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "goods_receipt_notes_company_id_companies_id_fkey")
+  companies                               companies          @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "goods_receipt_notes_company_id_companies_id_fkey")
   purchaseOrders                          purchaseOrders     @relation(fields: [poId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_notes_po_id_purchase_orders_id_fkey")
   usersGoodsReceiptNotesReceivedByTousers users              @relation("goods_receipt_notes_received_byTousers", fields: [receivedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_notes_received_by_users_id_fkey")
   suppliers                               suppliers          @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "goods_receipt_notes_supplier_id_suppliers_id_fkey")
@@ -79,7 +79,7 @@ model payments {
   bankAccountId                 String?          @map("bank_account_id")
   voucherId                     String?          @map("voucher_id")
   bankAccounts                  bankAccounts?    @relation(fields: [bankAccountId], references: [id], onUpdate: NoAction, map: "payments_bank_account_id_bank_accounts_id_fkey")
-  companies                     companies        @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "payments_company_id_companies_id_fkey")
+  companies                     companies        @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "payments_company_id_companies_id_fkey")
   usersPaymentsCreatedByTousers users            @relation("payments_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_created_by_users_id_fkey")
   purchaseInvoices              purchaseInvoices @relation(fields: [invoiceId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_invoice_id_purchase_invoices_id_fkey")
   suppliers                     suppliers        @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_supplier_id_suppliers_id_fkey")
@@ -172,7 +172,7 @@ model purchaseInvoices {
   voucherId                             String?                @map("voucher_id")
   payments                              payments[]
   purchaseInvoiceItems                  purchaseInvoiceItems[]
-  companies                             companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_invoices_company_id_companies_id_fkey")
+  companies                             companies              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_invoices_company_id_companies_id_fkey")
   usersPurchaseInvoicesCreatedByTousers users                  @relation("purchase_invoices_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_invoices_created_by_users_id_fkey")
   goodsReceiptNotes                     goodsReceiptNotes?     @relation(fields: [grnId], references: [id], onUpdate: NoAction, map: "purchase_invoices_grn_id_goods_receipt_notes_id_fkey")
   approvalInstances                     approvalInstances?     @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "purchase_invoices_oCWkKk0P4rVV_fkey")
@@ -269,7 +269,7 @@ model purchaseOrders {
   purchaseInvoices                                                purchaseInvoices[]
   purchaseOrderItems                                              purchaseOrderItems[]
   approvalInstances                                               approvalInstances?   @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "purchase_orders_approval_instance_id_approval_instances_id_fkey")
-  companies                                                       companies            @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_orders_company_id_companies_id_fkey")
+  companies                                                       companies            @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_orders_company_id_companies_id_fkey")
   usersPurchaseOrdersCreatedByTousers                             users                @relation("purchase_orders_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_orders_created_by_users_id_fkey")
   paymentTermsRelation                                            paymentTerms?        @relation(fields: [paymentTermsId], references: [id], onUpdate: NoAction, map: "purchase_orders_payment_terms_id_payment_terms_id_fkey")
   purchaseRequestsPurchaseOrdersPrIdTopurchaseRequests            purchaseRequests?    @relation("purchase_orders_pr_idTopurchase_requests", fields: [prId], references: [id], onUpdate: NoAction, map: "purchase_orders_pr_id_purchase_requests_id_fkey")
@@ -336,7 +336,7 @@ model purchaseRequests {
   purchaseRequestItems                                                       purchaseRequestItems[]
   requestForQuotationsPurchaseRequestsConvertedToRfqIdTorequestForQuotations requestForQuotations?  @relation("purchase_requests_converted_to_rfq_idTorequest_for_quotations", fields: [convertedToRfqId], references: [id], onUpdate: NoAction, map: "purchase_requests_Lj9Pk7clYc7Z_fkey")
   approvalInstances                                                          approvalInstances?     @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "purchase_requests_NXTriJF3mwrF_fkey")
-  companies                                                                  companies              @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_requests_company_id_companies_id_fkey")
+  companies                                                                  companies              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_requests_company_id_companies_id_fkey")
   purchaseOrdersPurchaseRequestsConvertedToPoIdTopurchaseOrders              purchaseOrders?        @relation("purchase_requests_converted_to_po_idTopurchase_orders", fields: [convertedToPoId], references: [id], onUpdate: NoAction, map: "purchase_requests_converted_to_po_id_purchase_orders_id_fkey")
   costCenters                                                                costCenters?           @relation(fields: [costCenterId], references: [id], onUpdate: NoAction, map: "purchase_requests_cost_center_id_cost_centers_id_fkey")
   departments                                                                departments?           @relation(fields: [departmentId], references: [id], onUpdate: NoAction, map: "purchase_requests_department_id_departments_id_fkey")
@@ -405,7 +405,7 @@ model purchaseReturns {
   updatedAt                            DateTime              @default(now()) @map("updated_at") @db.Timestamp(6)
   voucherId                            String?               @map("voucher_id")
   purchaseReturnItems                  purchaseReturnItems[]
-  companies                            companies             @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_returns_company_id_companies_id_fkey")
+  companies                            companies             @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_returns_company_id_companies_id_fkey")
   usersPurchaseReturnsCreatedByTousers users                 @relation("purchase_returns_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "purchase_returns_created_by_users_id_fkey")
   goodsReceiptNotes                    goodsReceiptNotes?    @relation(fields: [grnId], references: [id], onUpdate: NoAction, map: "purchase_returns_grn_id_goods_receipt_notes_id_fkey")
   purchaseInvoices                     purchaseInvoices?     @relation(fields: [invoiceId], references: [id], onUpdate: NoAction, map: "purchase_returns_invoice_id_purchase_invoices_id_fkey")
@@ -439,7 +439,7 @@ model requestForQuotations {
   createdAt                                                              DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt                                                              DateTime           @default(now()) @map("updated_at") @db.Timestamp(6)
   purchaseRequestsPurchaseRequestsConvertedToRfqIdTorequestForQuotations purchaseRequests[] @relation("purchase_requests_converted_to_rfq_idTorequest_for_quotations")
-  companies                                                              companies          @relation(fields: [companyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "request_for_quotations_company_id_companies_id_fkey")
+  companies                                                              companies          @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "request_for_quotations_company_id_companies_id_fkey")
   usersRequestForQuotationsCreatedByTousers                              users              @relation("request_for_quotations_created_byTousers", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "request_for_quotations_created_by_users_id_fkey")
   approvalInstances                                                      approvalInstances? @relation(fields: [approvalInstanceId], references: [id], onUpdate: NoAction, map: "request_for_quotations_ljJkWgHKWyeu_fkey")
   purchaseRequestsRequestForQuotationsPrIdTopurchaseRequests             purchaseRequests?  @relation("request_for_quotations_pr_idTopurchase_requests", fields: [prId], references: [id], onUpdate: NoAction, map: "request_for_quotations_pr_id_purchase_requests_id_fkey")

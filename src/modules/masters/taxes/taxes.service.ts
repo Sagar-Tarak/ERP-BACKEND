@@ -1,5 +1,6 @@
 import { prisma } from "../../../db/prisma";
 import { runInTransaction } from "../../../db/after-commit";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow } from "../../../shared/db/serialize";
 import {
@@ -22,6 +23,46 @@ export async function listTaxRates(
 ) {
   const { rows } = await executeQuery(taxesQueryConfig, companyId, query);
   return rows;
+}
+
+export async function lookupTaxRates(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("taxRates", companyId, query, {
+    select: { id: true, name: true, code: true, rate: true, type: true },
+    searchFields: ["name", "code"],
+  });
+}
+
+export async function getTaxRateById(companyId: string, id: string) {
+  const record = await findTenantRecordOrThrow(
+    "taxRates",
+    id,
+    companyId,
+    "Tax rate",
+  );
+  return serializeRow(record);
+}
+
+export async function lookupTaxGroups(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("taxGroups", companyId, query, {
+    select: { id: true, name: true },
+    searchFields: ["name"],
+  });
+}
+
+export async function getTaxGroupById(companyId: string, id: string) {
+  const record = await findTenantRecordOrThrow(
+    "taxGroups",
+    id,
+    companyId,
+    "Tax group",
+  );
+  return serializeRow(record);
 }
 
 export async function createTaxRate(

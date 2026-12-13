@@ -7,8 +7,10 @@ import {
   validateQuery,
   listQuerySchema,
 } from "../../../shared/validation/validate";
+import { lookupQuerySchema } from "../../../shared/db/lookup";
 import * as schema from "./taxes.schema";
 import {
+  requireAnyPermission,
   requireAuth,
   requireCompany,
   requirePermission,
@@ -24,7 +26,24 @@ router.use(
   ),
 );
 
-router.get("/rates", validateQuery(listQuerySchema), controller.listRates);
+router.get(
+  "/rates/lookup",
+  requireAnyPermission(["masters:lookup", "masters:read"]),
+  validateQuery(lookupQuerySchema),
+  controller.lookupRates,
+);
+router.get(
+  "/rates",
+  requirePermission("masters:read"),
+  validateQuery(listQuerySchema),
+  controller.listRates,
+);
+router.get(
+  "/rates/:id",
+  requirePermission("masters:read"),
+  validateParams(idParamSchema),
+  controller.getRateById,
+);
 router.post(
   "/rates",
   requirePermission("masters:finance:write"),
@@ -41,11 +60,28 @@ router.put(
 router.delete(
   "/rates/:id",
   validateParams(idParamSchema),
-  requirePermission("masters:accounts:write"),
+  requirePermission("masters:finance:delete"),
   controller.removeRate,
 );
 
-router.get("/groups", validateQuery(listQuerySchema), controller.listGroups);
+router.get(
+  "/groups/lookup",
+  requireAnyPermission(["masters:lookup", "masters:read"]),
+  validateQuery(lookupQuerySchema),
+  controller.lookupGroups,
+);
+router.get(
+  "/groups",
+  requirePermission("masters:read"),
+  validateQuery(listQuerySchema),
+  controller.listGroups,
+);
+router.get(
+  "/groups/:id",
+  requirePermission("masters:read"),
+  validateParams(idParamSchema),
+  controller.getGroupById,
+);
 router.post(
   "/groups",
   requirePermission("masters:finance:write"),
@@ -55,7 +91,7 @@ router.post(
 router.delete(
   "/groups/:id",
   validateParams(idParamSchema),
-  requirePermission("masters:accounts:write"),
+  requirePermission("masters:finance:delete"),
   controller.removeGroup,
 );
 

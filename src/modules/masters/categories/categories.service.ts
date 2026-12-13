@@ -1,5 +1,7 @@
 import { prisma } from "../../../db/prisma";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
+import { serializeRow } from "../../../shared/db/serialize";
 import {
   assertBelongsToCompany,
   assertUniqueInCompany,
@@ -19,6 +21,26 @@ export async function listCategories(
 ) {
   const { rows } = await executeQuery(categoriesQueryConfig, companyId, query);
   return rows;
+}
+
+export async function lookupCategories(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("itemCategories", companyId, query, {
+    select: { id: true, name: true, code: true },
+    searchFields: ["name", "code"],
+  });
+}
+
+export async function getCategoryById(companyId: string, id: string) {
+  const record = await findTenantRecordOrThrow(
+    "itemCategories",
+    id,
+    companyId,
+    "Category",
+  );
+  return serializeRow(record);
 }
 
 export async function createCategory(

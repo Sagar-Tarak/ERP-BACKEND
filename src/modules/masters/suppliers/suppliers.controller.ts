@@ -10,6 +10,14 @@ export async function list(_req: Request, res: Response) {
   paginated(res, rows, meta);
 }
 
+export async function lookup(_req: Request, res: Response) {
+  const rows = await service.lookupSuppliers(
+    res.locals.companyId,
+    res.locals.validatedQuery,
+  );
+  ok(res, rows);
+}
+
 export async function getById(_req: Request, res: Response) {
   const record = await service.getSupplierById(
     res.locals.companyId,
@@ -44,8 +52,6 @@ export async function remove(_req: Request, res: Response) {
   ok(res, record);
 }
 
-
-
 export async function addContact(req: Request, res: Response) {
   const record = await service.addContact(
     res.locals.companyId,
@@ -64,8 +70,6 @@ export async function removeContact(_req: Request, res: Response) {
   ok(res, record);
 }
 
-
-
 export async function addAddress(req: Request, res: Response) {
   const record = await service.addAddress(
     res.locals.companyId,
@@ -83,8 +87,6 @@ export async function removeAddress(_req: Request, res: Response) {
   );
   ok(res, record);
 }
-
-
 
 export async function upsertItem(req: Request, res: Response) {
   const record = await service.upsertSupplierItem(

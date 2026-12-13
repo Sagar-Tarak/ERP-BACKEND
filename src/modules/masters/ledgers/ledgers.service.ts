@@ -1,6 +1,7 @@
 import { prisma } from "../../../db/prisma";
 import { runInTransaction } from "../../../db/after-commit";
 import type { account_nature } from "../../../generated/prisma/client";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow } from "../../../shared/db/serialize";
 import {
@@ -17,6 +18,16 @@ export async function listLedgers(
   query: Record<string, unknown>,
 ) {
   return executeQuery(ledgersQueryConfig, companyId, query);
+}
+
+export async function lookupLedgers(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("ledgerAccounts", companyId, query, {
+    select: { id: true, name: true, code: true, nature: true },
+    searchFields: ["name", "code"],
+  });
 }
 
 export async function getLedgerById(companyId: string, id: string) {
@@ -79,7 +90,12 @@ export async function updateLedger(
     ? (await resolveGroupNature(companyId, data.groupId)).nature
     : undefined;
 
-  await findTenantRecordOrThrow("ledgerAccounts", id, companyId, "Ledger account");
+  await findTenantRecordOrThrow(
+    "ledgerAccounts",
+    id,
+    companyId,
+    "Ledger account",
+  );
 
   const updated = await prisma.ledgerAccounts.update({
     where: { id },

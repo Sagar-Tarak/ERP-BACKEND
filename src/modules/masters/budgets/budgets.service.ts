@@ -1,4 +1,5 @@
 import { prisma } from "../../../db/prisma";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow } from "../../../shared/db/serialize";
 import {
@@ -14,6 +15,33 @@ export async function listBudgets(
 ) {
   const { rows } = await executeQuery(budgetsQueryConfig, companyId, query);
   return rows;
+}
+
+export async function lookupBudgets(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("budgets", companyId, query, {
+    select: {
+      id: true,
+      financialYear: true,
+      departmentId: true,
+      costCenterId: true,
+    },
+    searchFields: ["financialYear"],
+    softDelete: false,
+    orderBy: { financialYear: "desc" },
+  });
+}
+
+export async function getBudgetById(companyId: string, id: string) {
+  const record = await findTenantRecordOrThrow(
+    "budgets",
+    id,
+    companyId,
+    "Budget",
+  );
+  return serializeRow(record);
 }
 
 export async function createBudget(

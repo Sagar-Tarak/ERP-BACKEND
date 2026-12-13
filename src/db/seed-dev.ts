@@ -1,12 +1,6 @@
-/**
- * Idempotent development seed script.
- * Creates:
- *   1. Company Admin User
- *   2. Company + default Chart of Accounts
- *   3. Company membership linking user as "owner"
- *
- * Run: bun run src/db/seed-dev.ts
- */
+/** Idempotent development seed: one company, owner, admin, and accounting setup. */
+import { runInTransaction } from "./after-commit";
+import { initializePolicy } from "../core/access/initialize-policy";
 import crypto from "node:crypto";
 import { prisma } from "./prisma";
 import { auth } from "../lib/auth";
@@ -33,94 +27,113 @@ const COMPANY_DATA = {
   dateFormat: "DD/MM/YYYY",
 };
 
-const ADMIN_USER = {
-  name: env.DEV_ADMIN_NAME,
-  email: env.DEV_ADMIN_EMAIL,
-  password: env.DEV_ADMIN_PASSWORD,
-};
+const USERS = [
+  {
+    name: "Restricted Member",
+    email: "member@purchase.local",
+    password: "PurchaseMember123",
+    role: "viewer" as const,
+  },
+  {
+    name: "Platform Administrator",
+    email: "platform@purchase.local",
+    password: "PurchasePlatform123",
+    role: null,
+  },
+  {
+    name: env.DEV_OWNER_NAME,
+    email: env.DEV_OWNER_EMAIL,
+    password: env.DEV_OWNER_PASSWORD,
+    role: "owner" as const,
+  },
+  {
+    name: env.DEV_ADMIN_NAME,
+    email: env.DEV_ADMIN_EMAIL,
+    password: env.DEV_ADMIN_PASSWORD,
+    role: "admin" as const,
+  },
+];
 
-async function main() {
-  // 1. Ensure Admin User exists via better-auth
-  let user = await prisma.users.findUnique({
-    where: { email: ADMIN_USER.email },
+async function ensureUser(input: (typeof USERS)[number]) {
+  const existing = await prisma.users.findUnique({
+    where: { email: input.email },
   });
-
-  if (!user) {
-    if (!ADMIN_USER.password)
-      throw new Error(
-        "DEV_ADMIN_PASSWORD is required to create the development admin",
-      );
-    const signUpRes = await auth.api.signUpEmail({
-      body: {
-        name: ADMIN_USER.name,
-        email: ADMIN_USER.email,
-        password: ADMIN_USER.password,
-      },
-    });
-    if (!signUpRes?.user?.id) {
-      throw new Error("Failed to create company admin user via better-auth");
-    }
-    user = await prisma.users.findUnique({
-      where: { id: signUpRes.user.id },
-    });
-    if (!user) {
-      throw new Error("Admin user was not found after signUpEmail");
-    }
-    console.log(`Created admin user: ${ADMIN_USER.name} <${ADMIN_USER.email}>`);
-  } else {
-    console.log(
-      `Admin user already exists: ${ADMIN_USER.name} <${ADMIN_USER.email}>`,
-    );
+  if (existing) {
+    console.log(`Reused ${input.email}; password unchanged.`);
+    return existing;
   }
 
-  // 2. Ensure Company exists
-  let company = await prisma.companies.findUnique({
-    where: { slug: COMPANY_DATA.slug },
+  const result = await auth.api.signUpEmail({
+    body: { name: input.name, email: input.email, password: input.password },
   });
-
-  if (!company) {
-    company = await prisma.$transaction(async (tx) => {
-      const created = await tx.companies.create({ data: COMPANY_DATA });
-      await seedDefaultAccountingSetup(created.id, user.id, tx);
-      return created;
-    });
-    console.log(`Created company: ${company.name} (${company.id})`);
-  } else {
-    console.log(`Company already exists: ${company.name} (${company.id})`);
-  }
-
-  // 3. Ensure user is linked to Company as owner
-  const existingMembership = await prisma.companyUsers.findFirst({
-    where: {
-      companyId: company.id,
-      userId: user.id,
-    },
-  });
-
-  if (!existingMembership) {
-    await prisma.companyUsers.create({
-      data: {
-        id: `cu_${crypto.randomUUID().slice(0, 12)}`,
-        companyId: company.id,
-        userId: user.id,
-        role: "owner",
-        isActive: true,
-      },
-    });
-    console.log(`Linked ${ADMIN_USER.email} to ${company.name} as owner`);
-  } else {
-    console.log(`Membership already exists for ${ADMIN_USER.email}`);
-  }
-
-  console.log("\n--- Company Login Credentials ---");
-  console.log(`Company : ${company.name} (${company.id})`);
-  console.log(`Admin   : ${ADMIN_USER.name}`);
-  console.log(`Email   : ${ADMIN_USER.email}`);
-  console.log("Password: configured with DEV_ADMIN_PASSWORD");
-  process.exit(0);
+  if (!result?.user?.id) throw new Error(`Failed to create ${input.email}`);
+  const user = await prisma.users.findUnique({ where: { id: result.user.id } });
+  if (!user) throw new Error(`User not found after creation: ${input.email}`);
+  console.log(`Created ${input.email} / ${input.password}`);
+  return user;
 }
 
-main().catch((err) => {
-  console.error("Seed failed:", err);
-  process.exit(1);
-});
+async function ensureMembership(
+  companyId: string,
+  userId: string,
+  role: "owner" | "admin" | "viewer",
+) {
+  await prisma.companyUsers.upsert({
+    where: { companyId_userId: { companyId, userId } },
+    create: {
+      id: `cu_${crypto.randomUUID().slice(0, 12)}`,
+      companyId,
+      userId,
+      role,
+      isActive: true,
+    },
+    update: {},
+  });
+}
+
+async function main() {
+  if (env.NODE_ENV !== "development")
+    throw new Error("Demo seed requires NODE_ENV=development");
+  const users = [];
+  for (const input of USERS)
+    users.push({ input, user: await ensureUser(input) });
+  const owner = users.find((row) => row.input.role === "owner")!.user;
+  const company = await prisma.companies.upsert({
+    where: { slug: COMPANY_DATA.slug },
+    create: {
+      ...COMPANY_DATA,
+      enabledModules: ["company", "masters", "finance"],
+    },
+    update: {},
+  });
+  await runInTransaction(
+    async (tx) => {
+      await initializePolicy(tx, company.id);
+      await seedDefaultAccountingSetup(company.id, owner.id, tx);
+    },
+    { isolationLevel: "Serializable" },
+  );
+  for (const { input, user } of users) {
+    if (input.role) await ensureMembership(company.id, user.id, input.role);
+    else
+      await prisma.platformAdmins.upsert({
+        where: { userId: user.id },
+        create: {
+          id: crypto.randomUUID(),
+          userId: user.id,
+          isSuperAdmin: true,
+        },
+        update: {},
+      });
+  }
+  console.log(
+    `Company: ${company.name} (${company.id}). Existing assignments and passwords preserved.`,
+  );
+}
+
+main()
+  .catch((error) => {
+    console.error("Seed failed:", error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

@@ -1,3 +1,7 @@
+import {
+  assertDelegation,
+  auditAccess,
+} from "../../core/access/access.service";
 import { prisma } from "../../db/prisma";
 import { runInTransaction } from "../../db/after-commit";
 import { AppError } from "../../shared/http/errors";
@@ -39,18 +43,32 @@ export async function createInvitation(
     Date.now() + data.expiresInDays * 24 * 60 * 60 * 1000,
   );
 
-  return prisma.companyInvitations.create({
-    data: {
-      id: crypto.randomUUID(),
-      companyId,
-      email: data.email,
-      role: data.role,
-      token,
-      status: "pending",
-      invitedBy,
-      expiresAt,
+  return runInTransaction(
+    async (tx) => {
+      await assertDelegation(tx, companyId, invitedBy, data.role);
+      const invite = await tx.companyInvitations.create({
+        data: {
+          id: crypto.randomUUID(),
+          companyId,
+          email: data.email,
+          role: data.role,
+          token,
+          status: "pending",
+          invitedBy,
+          expiresAt,
+        },
+      });
+      await auditAccess(
+        tx,
+        companyId,
+        invitedBy,
+        {},
+        { invitationId: invite.id, role: data.role },
+      );
+      return invite;
     },
-  });
+    { isolationLevel: "Serializable" },
+  );
 }
 
 export async function revokeInvitation(
@@ -93,7 +111,34 @@ export async function acceptInvitation(
     throw AppError.forbidden("This invitation was sent to a different email");
   }
 
-  return runInTransaction(async (tx) => {
+  return runInTransaction(
+    async (tx) => {
+      await assertDelegation(
+        tx,
+        invite.companyId,
+        invite.invitedBy,
+        invite.role,
+      );
+      const existing = await tx.companyUsers.findUnique({
+        where: {
+          companyId_userId: { companyId: invite.companyId, userId: user.id },
+        },
+      });
+      if (existing)
+        throw AppError.conflict(
+          "Membership already exists; an administrator must update it",
+        );
+      await tx.companies.update({
+        where: { id: invite.companyId },
+        data: { authorityRevision: { increment: 1 } },
+      });
+      await auditAccess(
+        tx,
+        invite.companyId,
+        user.id,
+        {},
+        { invitationId: invite.id, role: invite.role },
+      );
       const acceptedAt = new Date();
       const claimed = await tx.companyInvitations.updateMany({
         where: {
@@ -131,5 +176,7 @@ export async function acceptInvitation(
           updatedAt: new Date(),
         },
       });
-    });
+    },
+    { isolationLevel: "Serializable" },
+  );
 }

@@ -1,10 +1,18 @@
+import {
+  assertDelegation,
+  claimRevision,
+  auditAccess,
+} from "../../core/access/access.service";
 import { auth } from "../../lib/auth";
 import { prisma } from "../../db/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../../shared/http/errors";
 import { recordAuditLog } from "../platform/platform.service";
 import { afterCommit, runInTransaction } from "../../db/after-commit";
-import type { CreateCompanyUserInput, UpdateMemberInput } from "./companies.schema";
+import type {
+  CreateCompanyUserInput,
+  UpdateMemberInput,
+} from "./companies.schema";
 
 export async function listMembers(
   companyId: string,
@@ -36,15 +44,33 @@ export async function listMembers(
 export async function updateMember(
   companyId: string,
   memberId: string,
-  data: UpdateMemberInput,
+  data: UpdateMemberInput & { directDenials?: string[]; isPrimary?: boolean },
+  actorId: string,
 ) {
   return runInTransaction(
     async (tx) => {
+      await claimRevision(tx, companyId, data.revision);
       const target = await tx.companyUsers.findFirst({
         where: { id: memberId, companyId },
       });
       if (!target) throw AppError.notFound("Member not found");
 
+      await assertDelegation(tx, companyId, actorId, target.role);
+      if (data.role && data.role !== target.role) {
+        await assertDelegation(tx, companyId, actorId, data.role);
+      }
+      if (data.isPrimary !== undefined || data.directDenials !== undefined) {
+        if (
+          !(await tx.platformAdmins.findUnique({ where: { userId: actorId } }))
+            ?.isSuperAdmin
+        )
+          throw AppError.forbidden();
+      }
+      if (data.isPrimary)
+        await tx.companyUsers.updateMany({
+          where: { userId: target.userId, isPrimary: true },
+          data: { isPrimary: false },
+        });
       if (
         target.role === "owner" &&
         target.isActive &&
@@ -60,10 +86,25 @@ export async function updateMember(
         }
       }
 
-      return tx.companyUsers.update({
+      const { revision, ...changes } = data;
+      const updated = await tx.companyUsers.update({
         where: { id: memberId },
-        data: { ...data, updatedAt: new Date() },
+        data: { ...changes, updatedAt: new Date() },
       });
+      await auditAccess(
+        tx,
+        companyId,
+        actorId,
+        {
+          memberId,
+          role: target.role,
+          isActive: target.isActive,
+          directDenials: target.directDenials,
+          isPrimary: target.isPrimary,
+        },
+        { memberId, ...data },
+      );
+      return updated;
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
@@ -96,41 +137,52 @@ export async function createCompanyUser(
   }
 
   return runInTransaction(async (tx) => {
-      const existingMember = await tx.companyUsers.findFirst({
-        where: { companyId, userId: existingUser.id },
-        select: { id: true },
-      });
-      if (existingMember) {
-        throw AppError.conflict("User is already a member of this company");
-      }
-
-      const created = await tx.companyUsers.create({
-        data: {
-          id: crypto.randomUUID(),
-          companyId,
-          userId: existingUser.id,
-          role: data.role,
-          isActive: true,
-          invitedBy: actorUserId,
-        },
-      });
-
-      afterCommit(() =>
-        recordAuditLog({
-          companyId,
-          userId: actorUserId,
-          action: "create",
-          tableName: "company_users",
-          recordId: created.id,
-          newValues: { email: data.email, role: data.role },
-        }),
-      );
-
-      return {
-        ...created,
-        name: existingUser.name,
-        email: data.email,
-        image: existingUser.image,
-      };
+    const existingMember = await tx.companyUsers.findFirst({
+      where: { companyId, userId: existingUser.id },
+      select: { id: true },
     });
+    if (existingMember) {
+      throw AppError.conflict("User is already a member of this company");
+    }
+
+    const created = await tx.companyUsers.create({
+      data: {
+        id: crypto.randomUUID(),
+        companyId,
+        userId: existingUser.id,
+        role: data.role,
+        isActive: true,
+        invitedBy: actorUserId,
+      },
+    });
+
+    await tx.companies.update({
+      where: { id: companyId },
+      data: { authorityRevision: { increment: 1 } },
+    });
+    await auditAccess(
+      tx,
+      companyId,
+      actorUserId,
+      {},
+      { memberId: created.id, role: data.role },
+    );
+    afterCommit(() =>
+      recordAuditLog({
+        companyId,
+        userId: actorUserId,
+        action: "create",
+        tableName: "company_users",
+        recordId: created.id,
+        newValues: { email: data.email, role: data.role },
+      }),
+    );
+
+    return {
+      ...created,
+      name: existingUser.name,
+      email: data.email,
+      image: existingUser.image,
+    };
+  });
 }

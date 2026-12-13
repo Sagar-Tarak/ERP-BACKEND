@@ -1,5 +1,6 @@
 import { prisma } from "../../../db/prisma";
 import { runInTransaction } from "../../../db/after-commit";
+import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import {
   assertBelongsToCompany,
@@ -19,8 +20,23 @@ export async function listBankAccounts(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(bankAccountsQueryConfig, companyId, query);
+  const { rows } = await executeQuery(
+    bankAccountsQueryConfig,
+    companyId,
+    query,
+  );
   return rows;
+}
+
+export async function lookupBankAccounts(
+  companyId: string,
+  query: Record<string, unknown>,
+) {
+  return listTenantLookup("bankAccounts", companyId, query, {
+    select: { id: true, accountName: true, bankName: true, code: true },
+    searchFields: ["accountName", "bankName", "code"],
+    orderBy: { accountName: "asc" },
+  });
 }
 
 export async function getBankAccountById(companyId: string, id: string) {
@@ -74,7 +90,13 @@ export async function updateBankAccount(
   );
 
   return runInTransaction(async (tx) => {
-    await findTenantRecordOrThrow("bankAccounts", id, companyId, "Bank account", tx);
+    await findTenantRecordOrThrow(
+      "bankAccounts",
+      id,
+      companyId,
+      "Bank account",
+      tx,
+    );
     if (data.isDefault) await clearDefaultFlag("bankAccounts", companyId, tx);
 
     return tx.bankAccounts.update({

@@ -10,6 +10,22 @@ export async function list(_req: Request, res: Response) {
   ok(res, rows);
 }
 
+export async function lookup(_req: Request, res: Response) {
+  const rows = await service.lookupCostCenters(
+    res.locals.companyId,
+    res.locals.validatedQuery,
+  );
+  ok(res, rows);
+}
+
+export async function getById(_req: Request, res: Response) {
+  const record = await service.getCostCenterById(
+    res.locals.companyId,
+    res.locals.validatedParams.id,
+  );
+  ok(res, record);
+}
+
 export async function create(req: Request, res: Response) {
   const record = await service.createCostCenter(res.locals.companyId, req.body);
   created(res, record);

@@ -15,6 +15,9 @@ export type CodeModule =
   | "WAREHOUSE"
   | "DEPARTMENT"
   | "COST_CENTER"
+  | "BRANCH"
+  | "TERMS"
+  | "REASON"
   | "ACCOUNT_GROUP"
   | "LEDGER"
   | "BANK_ACCOUNT"
@@ -26,12 +29,7 @@ export type CodeModule =
   | "CV";
 
 export type CodeDateFormat =
-  | "none"
-  | "YYYY"
-  | "YY"
-  | "YYYY-YY"
-  | "YYYYMM"
-  | "YYMM";
+  "none" | "YYYY" | "YY" | "YYYY-YY" | "YYYYMM" | "YYMM";
 
 export type CodeResetFrequency = "never" | "yearly" | "monthly";
 
@@ -68,27 +66,150 @@ export const DEFAULT_CODE_CONFIGS: Record<
     paddingLength: number;
   }
 > = {
-  PR: { prefix: "PR", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  RFQ: { prefix: "RFQ", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  PO: { prefix: "PO", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  GRN: { prefix: "GRN", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  INV: { prefix: "INV", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  PAY: { prefix: "PAY", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  RET: { prefix: "RET", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  ITEM: { prefix: "ITM", dateFormat: "none", resetFrequency: "never", paddingLength: 5 },
-  SUPPLIER: { prefix: "SUP", dateFormat: "none", resetFrequency: "never", paddingLength: 5 },
-  WAREHOUSE: { prefix: "WH", dateFormat: "none", resetFrequency: "never", paddingLength: 4 },
-  DEPARTMENT: { prefix: "DEPT", dateFormat: "none", resetFrequency: "never", paddingLength: 3 },
-  COST_CENTER: { prefix: "CC", dateFormat: "none", resetFrequency: "never", paddingLength: 3 },
-  ACCOUNT_GROUP: { prefix: "AG", dateFormat: "none", resetFrequency: "never", paddingLength: 3 },
-  LEDGER: { prefix: "ACC", dateFormat: "none", resetFrequency: "never", paddingLength: 4 },
-  BANK_ACCOUNT: { prefix: "BNK", dateFormat: "none", resetFrequency: "never", paddingLength: 4 },
-  JV: { prefix: "JV", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  PV: { prefix: "PV", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  PUV: { prefix: "PUV", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  DN: { prefix: "DN", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  RV: { prefix: "RV", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
-  CV: { prefix: "CV", dateFormat: "YYYY-YY", resetFrequency: "yearly", paddingLength: 5 },
+  PR: {
+    prefix: "PR",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  RFQ: {
+    prefix: "RFQ",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  PO: {
+    prefix: "PO",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  GRN: {
+    prefix: "GRN",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  INV: {
+    prefix: "INV",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  PAY: {
+    prefix: "PAY",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  RET: {
+    prefix: "RET",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  ITEM: {
+    prefix: "ITM",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 5,
+  },
+  SUPPLIER: {
+    prefix: "SUP",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 5,
+  },
+  WAREHOUSE: {
+    prefix: "WH",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 4,
+  },
+  DEPARTMENT: {
+    prefix: "DEPT",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 3,
+  },
+  COST_CENTER: {
+    prefix: "CC",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 3,
+  },
+  BRANCH: {
+    prefix: "BR",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 3,
+  },
+  TERMS: {
+    prefix: "TC",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 3,
+  },
+  REASON: {
+    prefix: "RSN",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 3,
+  },
+  ACCOUNT_GROUP: {
+    prefix: "AG",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 3,
+  },
+  LEDGER: {
+    prefix: "ACC",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 4,
+  },
+  BANK_ACCOUNT: {
+    prefix: "BNK",
+    dateFormat: "none",
+    resetFrequency: "never",
+    paddingLength: 4,
+  },
+  JV: {
+    prefix: "JV",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  PV: {
+    prefix: "PV",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  PUV: {
+    prefix: "PUV",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  DN: {
+    prefix: "DN",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  RV: {
+    prefix: "RV",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
+  CV: {
+    prefix: "CV",
+    dateFormat: "YYYY-YY",
+    resetFrequency: "yearly",
+    paddingLength: 5,
+  },
 };
 
 function getFiscalYear(

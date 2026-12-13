@@ -15,7 +15,7 @@ import {
 import * as controller from "./code-configurations.controller";
 
 const router = Router();
-router.use(requireAuth, requireCompany);
+router.use(requireAuth, requireCompany, requirePermission("code_config:read"));
 
 const adminOnly = requirePermission("code_config:update");
 
