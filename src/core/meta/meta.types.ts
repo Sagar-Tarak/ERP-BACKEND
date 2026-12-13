@@ -21,6 +21,7 @@ export type MetaColumn = {
   filterable?: boolean;
   enumValues?: string[];
   accessorFallback?: string[];
+  displayPath?: string;
 };
 export type MetaField = {
   name: string;

@@ -28,6 +28,14 @@ const masterNames = {
   "sac-codes": "SAC codes",
   "terms-and-conditions": "Terms & conditions",
   reasons: "Reasons",
+  brands: "Brands",
+  "tax-sections": "Tax sections",
+  "tds-payee-categories": "TDS payee categories",
+  "tds-natures": "TDS natures",
+  currencies: "Currencies",
+  "storage-locations": "Storage locations",
+  "exchange-rates": "Exchange rates",
+  "tds-payee-rates": "TDS payee rates",
 };
 export const NAVIGATION: NavigationNode[] = [
   {

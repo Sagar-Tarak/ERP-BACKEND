@@ -71,6 +71,8 @@ export async function createAccountGroup(
         companyId,
         code,
         name: data.name,
+        standardBalanceType: data.standardBalanceType,
+        scheduleNumber: data.scheduleNumber,
         nature: data.nature,
         parentId: data.parentId ?? null,
         description: data.description,

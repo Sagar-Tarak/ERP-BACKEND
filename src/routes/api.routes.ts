@@ -21,6 +21,14 @@ import hsnCodesRouter from "../modules/masters/hsn-codes/hsn-codes.routes";
 import sacCodesRouter from "../modules/masters/sac-codes/sac-codes.routes";
 import termsRouter from "../modules/masters/terms-and-conditions/terms-and-conditions.routes";
 import reasonsRouter from "../modules/masters/reasons/reasons.routes";
+import brandsRouter from "../modules/masters/brands/brands.routes";
+import taxSectionsRouter from "../modules/masters/tax-sections/tax-sections.routes";
+import tdsPayeeCategoriesRouter from "../modules/masters/tds-payee-categories/tds-payee-categories.routes";
+import tdsNaturesRouter from "../modules/masters/tds-natures/tds-natures.routes";
+import currenciesRouter from "../modules/masters/currencies/currencies.routes";
+import storageLocationsRouter from "../modules/masters/storage-locations/storage-locations.routes";
+import exchangeRatesRouter from "../modules/masters/exchange-rates/exchange-rates.routes";
+import tdsPayeeRatesRouter from "../modules/masters/tds-payee-rates/tds-payee-rates.routes";
 
 import accessRouter from "../core/access/access.routes";
 import metaRouter from "../core/meta/meta.routes";
@@ -52,5 +60,13 @@ apiRouter.use("/masters/hsn-codes", hsnCodesRouter);
 apiRouter.use("/masters/sac-codes", sacCodesRouter);
 apiRouter.use("/masters/terms-and-conditions", termsRouter);
 apiRouter.use("/masters/reasons", reasonsRouter);
+apiRouter.use("/masters/brands", brandsRouter);
+apiRouter.use("/masters/tax-sections", taxSectionsRouter);
+apiRouter.use("/masters/tds-payee-categories", tdsPayeeCategoriesRouter);
+apiRouter.use("/masters/tds-natures", tdsNaturesRouter);
+apiRouter.use("/masters/currencies", currenciesRouter);
+apiRouter.use("/masters/storage-locations", storageLocationsRouter);
+apiRouter.use("/masters/exchange-rates", exchangeRatesRouter);
+apiRouter.use("/masters/tds-payee-rates", tdsPayeeRatesRouter);
 
 export default apiRouter;

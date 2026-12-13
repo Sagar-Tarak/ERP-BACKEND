@@ -1,0 +1,40 @@
+import {
+  text,
+  lookup,
+  select,
+  decimal,
+  name,
+  active,
+  code,
+  description,
+  flag,
+} from "../../../core/meta/meta-fields";
+import { defineMasterMeta } from "../../../core/meta/define-resource-meta";
+
+export const itemsMeta = defineMasterMeta({
+  key: "items",
+  label: "Items",
+  domain: "inventory",
+  fields: [
+    name,
+    description,
+    select("type", "Type", ["product", "service", "asset"]),
+    lookup("categoryId", "Category", "categories"),
+    lookup("uomId", "Unit", "uom"),
+    lookup("taxRateId", "Tax rate", "taxes/rates"),
+    text("taxGroupId", "Tax group ID"),
+    lookup("purchaseAccountId", "Purchase account", "ledgers"),
+    decimal("standardPrice", "Standard price"),
+    decimal("minOrderQuantity", "Minimum order quantity"),
+    { name: "leadTimeDays", label: "Lead time days", widget: "number" },
+    text("hsnCode", "HSN code"),
+    lookup("hsnCodeId", "HSN master", "hsn-codes"),
+    lookup("sacCodeId", "SAC master", "sac-codes"),
+    flag("isSerialNumberRequired", "Serial number required"),
+    decimal("qtyPerPackage", "Quantity per package"),
+    decimal("maxOrderQuantity", "Maximum order quantity"),
+    decimal("reorderLevel", "Reorder level"),
+    text("barcode", "Barcode"),
+    active,
+  ],
+});

@@ -72,6 +72,9 @@ export async function createCategory(
       code: data.code,
       parentId: data.parentId ?? null,
       description: data.description,
+      itemType: data.itemType,
+      minEstimatedPrice: data.minEstimatedPrice,
+      maxEstimatedPrice: data.maxEstimatedPrice,
       isActive: data.isActive,
     },
   });

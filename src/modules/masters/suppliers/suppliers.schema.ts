@@ -28,6 +28,26 @@ export const createSupplierSchema = z.object({
   phone: z.string().trim().max(30).optional(),
   website: z.string().trim().max(200).optional(),
   taxNumber: z.string().trim().max(50).optional(),
+  panNumber: z.string().trim().max(10).optional(),
+  tanNumber: z.string().trim().max(10).optional(),
+  taxRegType: z
+    .enum(["regular", "composition", "unregistered", "sez", "overseas"])
+    .nullable()
+    .optional(),
+  vendorCategory: z
+    .enum([
+      "manufacturer",
+      "trader",
+      "distributor",
+      "service_provider",
+      "importer",
+    ])
+    .nullable()
+    .optional(),
+  stateId: z.string().min(1).nullable().optional(),
+  isMsme: z.boolean().default(false),
+  msmeRegistrationNo: z.string().trim().max(50).optional(),
+  isTdsApplicable: z.boolean().default(false),
   paymentTermsId: z.string().min(1).nullable().optional(),
   payableAccountId: z.string().min(1).nullable().optional(),
   paymentTerms: z.string().trim().max(50).optional().default("NET30"),

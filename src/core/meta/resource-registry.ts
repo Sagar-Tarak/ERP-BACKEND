@@ -1,323 +1,60 @@
-import { defineResourceMeta } from "./define-resource-meta";
-import type { MetaDomain, MetaField, ResourceMeta } from "./meta.types";
+import { uomMeta } from "../../modules/masters/uom/uom.meta";
+import { categoriesMeta } from "../../modules/masters/categories/categories.meta";
+import { departmentsMeta } from "../../modules/masters/departments/departments.meta";
+import { costCentersMeta } from "../../modules/masters/cost-centers/cost-centers.meta";
+import { warehousesMeta } from "../../modules/masters/warehouses/warehouses.meta";
+import { paymentTermsMeta } from "../../modules/masters/payment-terms/payment-terms.meta";
+import { taxesMeta } from "../../modules/masters/taxes/taxes.meta";
+import { itemsMeta } from "../../modules/masters/items/items.meta";
+import { suppliersMeta } from "../../modules/masters/suppliers/suppliers.meta";
+import { accountGroupsMeta } from "../../modules/masters/account-groups/account-groups.meta";
+import { ledgersMeta } from "../../modules/masters/ledgers/ledgers.meta";
+import { bankAccountsMeta } from "../../modules/masters/bank-accounts/bank-accounts.meta";
+import { budgetsMeta } from "../../modules/masters/budgets/budgets.meta";
+import { statesMeta } from "../../modules/masters/states/states.meta";
+import { branchesMeta } from "../../modules/masters/branches/branches.meta";
+import { hsnCodesMeta } from "../../modules/masters/hsn-codes/hsn-codes.meta";
+import { sacCodesMeta } from "../../modules/masters/sac-codes/sac-codes.meta";
+import { termsAndConditionsMeta } from "../../modules/masters/terms-and-conditions/terms-and-conditions.meta";
+import { reasonsMeta } from "../../modules/masters/reasons/reasons.meta";
+import { brandsMeta } from "../../modules/masters/brands/brands.meta";
+import { taxSectionsMeta } from "../../modules/masters/tax-sections/tax-sections.meta";
+import { tdsPayeeCategoriesMeta } from "../../modules/masters/tds-payee-categories/tds-payee-categories.meta";
+import { tdsNaturesMeta } from "../../modules/masters/tds-natures/tds-natures.meta";
+import { currenciesMeta } from "../../modules/masters/currencies/currencies.meta";
+import { storageLocationsMeta } from "../../modules/masters/storage-locations/storage-locations.meta";
+import { exchangeRatesMeta } from "../../modules/masters/exchange-rates/exchange-rates.meta";
+import { tdsPayeeRatesMeta } from "../../modules/masters/tds-payee-rates/tds-payee-rates.meta";
+import type { ResourceMeta } from "./meta.types";
 
-const text = (name: string, label: string, required = false): MetaField => ({
-  name,
-  label,
-  widget: "text",
-  required,
-});
-const lookup = (
-  name: string,
-  label: string,
-  endpoint: string,
-  required = false,
-): MetaField => ({
-  name,
-  label,
-  widget: "async-select",
-  lookupEndpoint: `/masters/${endpoint}/lookup`,
-  required,
-});
-const select = (
-  name: string,
-  label: string,
-  values: string[],
-  initialValue = values[0],
-): MetaField => ({
-  name,
-  label,
-  widget: "select",
-  options: values.map((value) => ({ value, label: value })),
-  initialValue,
-});
-const decimal = (name: string, label: string, required = false): MetaField => ({
-  name,
-  label,
-  widget: "decimal",
-  required,
-});
-const flag = (
-  name: string,
-  label: string,
-  initialValue = false,
-): MetaField => ({ name, label, widget: "switch", initialValue });
-const name = text("name", "Name", true);
-const active = flag("isActive", "Active", true);
-const code = text("code", "Code", true);
-const description = text("description", "Description");
-const LABELS: Record<string, string> = {
-  uom: "Units of measure",
-  taxes: "Tax rates",
-  warehouses: "Warehouses",
-  "payment-terms": "Payment terms",
-  departments: "Departments",
-  "cost-centers": "Cost centers",
-  budgets: "Budgets",
-  categories: "Item categories",
-  items: "Items",
-  suppliers: "Suppliers",
-  "account-groups": "Account groups",
-  ledgers: "Ledger accounts",
-  "bank-accounts": "Bank accounts",
-  states: "States",
-  branches: "Branches",
-  "hsn-codes": "HSN codes",
-  "sac-codes": "SAC codes",
-  "terms-and-conditions": "Terms & conditions",
-  reasons: "Reasons",
-};
-const domain: Record<string, MetaDomain> = {
-  uom: "inventory",
-  categories: "inventory",
-  departments: "inventory",
-  items: "inventory",
-  suppliers: "inventory",
-  reasons: "inventory",
-  warehouses: "warehouse",
-  branches: "warehouse",
-  taxes: "finance",
-  "payment-terms": "finance",
-  "cost-centers": "finance",
-  states: "finance",
-  "hsn-codes": "finance",
-  "sac-codes": "finance",
-  "terms-and-conditions": "finance",
-  "account-groups": "accounts",
-  ledgers: "accounts",
-  "bank-accounts": "accounts",
-  budgets: "accounts",
-};
-const fields: Record<string, MetaField[]> = {
-  uom: [
-    name,
-    text("abbreviation", "Abbreviation", true),
-    select("type", "Type", [
-      "quantity",
-      "weight",
-      "volume",
-      "length",
-      "time",
-      "other",
-    ]),
-    active,
-  ],
-  categories: [
-    name,
-    text("code", "Code"),
-    lookup("parentId", "Parent category", "categories"),
-    description,
-    active,
-  ],
-  departments: [name, text("headUserId", "Head user ID"), active],
-  "cost-centers": [
-    name,
-    lookup("departmentId", "Department", "departments"),
-    active,
-  ],
-  warehouses: [
-    name,
-    ...[
-      "addressLine1",
-      "addressLine2",
-      "city",
-      "state",
-      "country",
-      "postalCode",
-      "contactPerson",
-      "contactPhone",
-    ].map((key) => text(key, key)),
-    flag("isDefault", "Default"),
-    active,
-  ],
-  "payment-terms": [
-    name,
-    code,
-    { name: "days", label: "Days", widget: "number", initialValue: 0 },
-    description,
-    flag("isDefault", "Default"),
-    active,
-  ],
-  taxes: [
-    name,
-    code,
-    decimal("rate", "Rate", true),
-    select("type", "Type", ["percentage", "fixed"]),
-    lookup("inputTaxAccountId", "Input tax account", "ledgers"),
-    active,
-  ],
-  items: [
-    name,
-    description,
-    select("type", "Type", ["product", "service", "asset"]),
-    lookup("categoryId", "Category", "categories"),
-    lookup("uomId", "Unit", "uom"),
-    lookup("taxRateId", "Tax rate", "taxes/rates"),
-    text("taxGroupId", "Tax group ID"),
-    lookup("purchaseAccountId", "Purchase account", "ledgers"),
-    decimal("standardPrice", "Standard price"),
-    decimal("minOrderQuantity", "Minimum order quantity"),
-    { name: "leadTimeDays", label: "Lead time days", widget: "number" },
-    text("hsnCode", "HSN code"),
-    text("barcode", "Barcode"),
-    active,
-  ],
-  suppliers: [
-    name,
-    ...["email", "phone", "website", "taxNumber", "paymentTerms"].map((key) =>
-      text(key, key),
-    ),
-    lookup("paymentTermsId", "Payment terms", "payment-terms"),
-    lookup("payableAccountId", "Payable account", "ledgers"),
-    decimal("creditLimit", "Credit limit"),
-    select("status", "Status", ["active", "inactive", "blacklisted"]),
-    text("blacklistReason", "Blacklist reason"),
-    text("notes", "Notes"),
-  ],
-  "account-groups": [
-    name,
-    {
-      ...select("nature", "Nature", [
-        "asset",
-        "liability",
-        "equity",
-        "income",
-        "expense",
-      ]),
-      required: true,
-      createOnly: true,
-      updateable: false,
-    },
-    lookup("parentId", "Parent group", "account-groups"),
-    description,
-    active,
-  ],
-  ledgers: [
-    name,
-    lookup("groupId", "Account group", "account-groups", true),
-    decimal("openingBalance", "Opening balance"),
-    select("openingBalanceType", "Opening balance type", ["debit", "credit"]),
-    description,
-    active,
-  ],
-  "bank-accounts": [
-    text("accountName", "Account name", true),
-    text("bankName", "Bank", true),
-    text("accountNumber", "Account number", true),
-    text("ifscCode", "IFSC code"),
-    text("swiftCode", "SWIFT code"),
-    text("branch", "Branch"),
-    lookup("ledgerAccountId", "Ledger account", "ledgers", true),
-    flag("isDefault", "Default"),
-    active,
-  ],
-  budgets: [
-    {
-      ...lookup("departmentId", "Department", "departments"),
-      updateable: false,
-    },
-    {
-      ...lookup("costCenterId", "Cost center", "cost-centers"),
-      updateable: false,
-    },
-    { ...text("financialYear", "Financial year", true), updateable: false },
-    decimal("allocatedAmount", "Allocated amount", true),
-    active,
-  ],
-  states: [
-    code,
-    name,
-    text("gstStateCode", "GST state code"),
-    { ...text("country", "Country"), initialValue: "IN" },
-    active,
-  ],
-  branches: [
-    name,
-    ...["gstin", "addressLine1", "addressLine2", "city"].map((key) =>
-      text(key, key),
-    ),
-    lookup("stateId", "State", "states"),
-    { ...text("country", "Country"), initialValue: "IN" },
-    ...["postalCode", "phone", "email"].map((key) => text(key, key)),
-    flag("isDefault", "Default"),
-    active,
-  ],
-  "hsn-codes": [
-    code,
-    text("description", "Description", true),
-    decimal("gstRate", "GST rate", true),
-    active,
-  ],
-  "sac-codes": [
-    code,
-    text("description", "Description", true),
-    decimal("gstRate", "GST rate", true),
-    active,
-  ],
-  "terms-and-conditions": [
-    text("title", "Title", true),
-    select("documentType", "Document type", [
-      "GENERAL",
-      "PR",
-      "RFQ",
-      "PO",
-      "GRN",
-      "INV",
-    ]),
-    { name: "content", label: "Content", widget: "textarea", required: true },
-    flag("isDefault", "Default"),
-    active,
-  ],
-  reasons: [
-    name,
-    select("category", "Category", [
-      "general",
-      "cancellation",
-      "rejection",
-      "return",
-    ]),
-    description,
-    active,
-  ],
-};
+const resources = [
+  uomMeta,
+  categoriesMeta,
+  departmentsMeta,
+  costCentersMeta,
+  warehousesMeta,
+  paymentTermsMeta,
+  taxesMeta,
+  itemsMeta,
+  suppliersMeta,
+  accountGroupsMeta,
+  ledgersMeta,
+  bankAccountsMeta,
+  budgetsMeta,
+  statesMeta,
+  branchesMeta,
+  hsnCodesMeta,
+  sacCodesMeta,
+  termsAndConditionsMeta,
+  reasonsMeta,
+  brandsMeta,
+  taxSectionsMeta,
+  tdsPayeeCategoriesMeta,
+  tdsNaturesMeta,
+  currenciesMeta,
+  storageLocationsMeta,
+  exchangeRatesMeta,
+  tdsPayeeRatesMeta,
+];
 export const RESOURCE_REGISTRY: Record<string, ResourceMeta> =
-  Object.fromEntries(
-    Object.entries(domain).map(([key, group]) => [
-      key,
-      defineResourceMeta({
-        key,
-        label: LABELS[key] ?? key.replaceAll("-", " "),
-        endpoint: `/masters/${key === "taxes" ? "taxes/rates" : key}`,
-        domain: group,
-        permissions: {
-          read: "masters:read",
-          create: `masters:${group}:write`,
-          update: `masters:${group}:write`,
-          ...(key === "budgets" ? {} : { delete: `masters:${group}:delete` }),
-        },
-        pagination: { mode: "offset", defaultPageSize: 20, maxPageSize: 100 },
-        columns: [
-          {
-            key: "name",
-            header: "Name",
-            type: "string",
-            accessorFallback: [
-              "title",
-              "accountName",
-              "financialYear",
-              "description",
-            ],
-          },
-          {
-            key: "code",
-            header: "Code",
-            type: "string",
-            accessorFallback: ["abbreviation"],
-          },
-          { key: "isActive", header: "Status", type: "boolean" },
-        ],
-        fields: fields[key],
-        noDelete: key === "budgets",
-      }),
-    ]),
-  );
+  Object.fromEntries(resources.map((resource) => [resource.key, resource]));

@@ -7,6 +7,7 @@ import {
 } from "../../middleware/auth";
 import { ok, fail } from "../../shared/http/response";
 import { RESOURCE_REGISTRY } from "./resource-registry";
+import { canReadMetadata, filterResourcePermissions } from "./meta-policy";
 
 const router = Router();
 router.use(requireAuth, requireCompany);
@@ -15,7 +16,7 @@ router.get("/resources", async (_req, res) => {
   const data = Object.values(RESOURCE_REGISTRY)
     .filter(
       (meta) =>
-        snapshot.authority.canModule("masters") &&
+        canReadMetadata(snapshot.authority) &&
         snapshot.authority.can(meta.permissions.read),
     )
     .map((meta) => ({
@@ -40,15 +41,10 @@ router.get(
     const meta = RESOURCE_REGISTRY[resource];
     if (!meta) return fail(res, 404, "Resource not found");
     const snapshot = res.locals.authoritySnapshot;
-    if (!snapshot || !snapshot.authority.canModule("masters"))
+    if (!snapshot || !canReadMetadata(snapshot.authority))
       return fail(res, 403, "Forbidden");
     const authority = snapshot.authority;
-    const permissions = Object.fromEntries(
-      Object.entries(meta.permissions).filter(
-        ([, permission]) =>
-          typeof permission === "string" && authority.can(permission),
-      ),
-    );
+    const permissions = filterResourcePermissions(meta, authority);
     ok(res, {
       ...meta,
       permissions,

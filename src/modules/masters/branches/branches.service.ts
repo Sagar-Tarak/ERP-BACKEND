@@ -1,5 +1,6 @@
 import { prisma } from "../../../db/prisma";
 import { runInTransaction } from "../../../db/after-commit";
+import { assertHierarchyParent } from "../../../shared/db/hierarchy-guard";
 import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow } from "../../../shared/db/serialize";
@@ -53,6 +54,13 @@ export async function createBranch(companyId: string, data: CreateBranchInput) {
   );
 
   return runInTransaction(async (tx) => {
+    await assertHierarchyParent(
+      tx,
+      "branches",
+      companyId,
+      undefined,
+      data.parentId,
+    );
     const code = await generateNextCode(companyId, "BRANCH", { executor: tx });
     if (data.isDefault) {
       await clearDefaultFlag("branches", companyId, tx);
@@ -82,6 +90,7 @@ export async function updateBranch(
   }
 
   return runInTransaction(async (tx) => {
+    await assertHierarchyParent(tx, "branches", companyId, id, data.parentId);
     if (data.isDefault) {
       await clearDefaultFlag("branches", companyId, tx);
     }

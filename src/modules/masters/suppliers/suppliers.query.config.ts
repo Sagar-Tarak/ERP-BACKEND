@@ -9,6 +9,9 @@ export const suppliersQueryConfig = defineQueryConfig({
     { field: "code", type: "string", searchable: true, sortable: true },
     { field: "email", type: "string", searchable: true },
     { field: "taxNumber", type: "string", searchable: true },
+    { field: "panNumber", type: "string", searchable: true },
+    { field: "stateId", type: "string", filterable: true },
+    { field: "isMsme", type: "boolean", filterable: true },
     {
       field: "status",
       type: "enum",

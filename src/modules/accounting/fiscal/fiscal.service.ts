@@ -1,8 +1,9 @@
-import { prisma } from "../../../db/prisma";
+import type { Prisma } from "../../../generated/prisma/client";
 import { runInTransaction } from "../../../db/after-commit";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { AppError } from "../../../shared/http/errors";
-import { recordAuditLog } from "../../platform/platform.service";
+import { getRequestContext } from "../../../shared/context/request-context";
+import { monthlyPeriods } from "./fiscal-periods";
 
 const queryConfig = {
   model: "financialYears",
@@ -13,25 +14,45 @@ const queryConfig = {
     { field: "isActive", type: "boolean" as const, filterable: true },
   ],
 };
-const audit = (
-  companyId: string,
-  userId: string,
-  action: "create" | "update",
-  recordId: string,
-  metadata: Record<string, unknown>,
-) =>
-  recordAuditLog({
-    companyId,
-    userId,
-    action,
-    tableName: "financial_years",
-    recordId,
-    metadata,
-  });
-
 export function listYears(companyId: string, query: Record<string, unknown>) {
   return executeQuery(queryConfig, companyId, query, {
     include: { financialPeriods: { orderBy: { periodNumber: "asc" } } },
+  });
+}
+
+async function lockCompany(tx: Prisma.TransactionClient, companyId: string) {
+  await tx.$queryRaw`SELECT id FROM companies WHERE id = ${companyId} FOR UPDATE`;
+}
+async function getYear(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  id: string,
+) {
+  const year = await tx.financialYears.findFirst({ where: { id, companyId } });
+  if (!year) throw AppError.notFound("Financial year not found");
+  return year;
+}
+async function audit(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  userId: string,
+  recordId: string,
+  event: string,
+  tableName = "financial_years",
+) {
+  const ctx = getRequestContext();
+  await tx.auditLogs.create({
+    data: {
+      id: crypto.randomUUID(),
+      companyId,
+      userId,
+      action: event === "fiscal_year_created" ? "create" : "update",
+      tableName,
+      recordId,
+      metadata: { event, requestId: ctx.requestId },
+      ipAddress: ctx.ipAddress,
+      userAgent: ctx.userAgent,
+    },
   });
 }
 export async function createYear(
@@ -39,7 +60,9 @@ export async function createYear(
   userId: string,
   input: { name: string; startDate: Date; endDate: Date },
 ) {
-  const year = await runInTransaction(async (tx) => {
+  const periods = monthlyPeriods(input.startDate, input.endDate);
+  return runInTransaction(async (tx) => {
+    await lockCompany(tx, companyId);
     const overlap = await tx.financialYears.findFirst({
       where: {
         companyId,
@@ -49,7 +72,7 @@ export async function createYear(
     });
     if (overlap)
       throw AppError.conflict("Financial year overlaps an existing year");
-    const created = await tx.financialYears.create({
+    const year = await tx.financialYears.create({
       data: {
         id: crypto.randomUUID(),
         companyId,
@@ -59,86 +82,76 @@ export async function createYear(
         createdBy: userId,
       },
     });
-    const periods = [];
-    for (let month = 0; month < 12; month++) {
-      const start = new Date(input.startDate);
-      start.setMonth(start.getMonth() + month, 1);
-      if (start > input.endDate) break;
-      const end = new Date(start);
-      end.setMonth(end.getMonth() + 1, 0);
-      if (end > input.endDate) end.setTime(input.endDate.getTime());
-      periods.push({
+    await tx.financialPeriods.createMany({
+      data: periods.map((period) => ({
+        ...period,
         id: crypto.randomUUID(),
         companyId,
-        financialYearId: created.id,
-        periodNumber: month + 1,
-        name: start.toLocaleString("en", { month: "long" }),
-        startDate: start,
-        endDate: end,
-      });
-    }
-    await tx.financialPeriods.createMany({ data: periods });
-    return created;
+        financialYearId: year.id,
+      })),
+    });
+    await audit(tx, companyId, userId, year.id, "fiscal_year_created");
+    return year;
   });
-  await audit(companyId, userId, "create", year.id, {
-    event: "fiscal_year_created",
-  });
-  return year;
-}
-async function getYear(companyId: string, id: string) {
-  const year = await prisma.financialYears.findFirst({
-    where: { id, companyId },
-  });
-  if (!year) throw AppError.notFound("Financial year not found");
-  return year;
 }
 export async function activateYear(
   companyId: string,
   userId: string,
   id: string,
 ) {
-  const year = await runInTransaction(async (tx) => {
-    await getYear(companyId, id);
+  return runInTransaction(async (tx) => {
+    await lockCompany(tx, companyId);
+    const year = await getYear(tx, companyId, id);
+    if (year.isClosed)
+      throw AppError.conflict("Closed financial year cannot be activated");
     await tx.financialYears.updateMany({
-      where: { companyId },
+      where: { companyId, isActive: true },
       data: { isActive: false },
     });
-    return tx.financialYears.update({
+    const updated = await tx.financialYears.update({
       where: { id },
       data: { isActive: true },
     });
+    await audit(tx, companyId, userId, id, "fiscal_year_activated");
+    return updated;
   });
-  await audit(companyId, userId, "update", id, {
-    event: "fiscal_year_activated",
-  });
-  return year;
 }
 export async function lockYear(companyId: string, userId: string, id: string) {
-  const year = await getYear(companyId, id);
-  if (year.isClosed)
-    throw AppError.conflict("Closed financial year cannot be locked");
-  const result = await prisma.financialYears.update({
-    where: { id },
-    data: { isLocked: true, lockedBy: userId, lockedAt: new Date() },
+  return runInTransaction(async (tx) => {
+    await lockCompany(tx, companyId);
+    const year = await getYear(tx, companyId, id);
+    if (year.isClosed)
+      throw AppError.conflict("Closed financial year cannot be locked");
+    const updated = await tx.financialYears.update({
+      where: { id },
+      data: { isLocked: true, lockedBy: userId, lockedAt: new Date() },
+    });
+    await audit(tx, companyId, userId, id, "fiscal_year_locked");
+    return updated;
   });
-  await audit(companyId, userId, "update", id, { event: "fiscal_year_locked" });
-  return result;
 }
 export async function closeYear(companyId: string, userId: string, id: string) {
-  await getYear(companyId, id);
-  const result = await prisma.financialYears.update({
-    where: { id },
-    data: {
-      isClosed: true,
-      isLocked: true,
-      closedBy: userId,
-      closedAt: new Date(),
-      lockedBy: userId,
-      lockedAt: new Date(),
-    },
+  return runInTransaction(async (tx) => {
+    await lockCompany(tx, companyId);
+    const year = await getYear(tx, companyId, id);
+    if (year.isClosed)
+      throw AppError.conflict("Financial year is already closed");
+    const now = new Date();
+    const updated = await tx.financialYears.update({
+      where: { id },
+      data: {
+        isClosed: true,
+        isLocked: true,
+        isActive: false,
+        closedBy: userId,
+        closedAt: now,
+        lockedBy: userId,
+        lockedAt: now,
+      },
+    });
+    await audit(tx, companyId, userId, id, "fiscal_year_closed");
+    return updated;
   });
-  await audit(companyId, userId, "update", id, { event: "fiscal_year_closed" });
-  return result;
 }
 export async function setPeriodLock(
   companyId: string,
@@ -147,23 +160,31 @@ export async function setPeriodLock(
   periodId: string,
   locked: boolean,
 ) {
-  const year = await getYear(companyId, yearId);
-  if (year.isClosed)
-    throw AppError.conflict("Closed financial year cannot change periods");
-  const period = await prisma.financialPeriods.findFirst({
-    where: { id: periodId, companyId, financialYearId: yearId },
+  return runInTransaction(async (tx) => {
+    await lockCompany(tx, companyId);
+    const year = await getYear(tx, companyId, yearId);
+    if (year.isClosed)
+      throw AppError.conflict("Closed financial year cannot change periods");
+    const period = await tx.financialPeriods.findFirst({
+      where: { id: periodId, companyId, financialYearId: yearId },
+    });
+    if (!period) throw AppError.notFound("Financial period not found");
+    const updated = await tx.financialPeriods.update({
+      where: { id: periodId },
+      data: {
+        isLocked: locked,
+        lockedBy: locked ? userId : null,
+        lockedAt: locked ? new Date() : null,
+      },
+    });
+    await audit(
+      tx,
+      companyId,
+      userId,
+      periodId,
+      locked ? "fiscal_period_locked" : "fiscal_period_unlocked",
+      "financial_periods",
+    );
+    return updated;
   });
-  if (!period) throw AppError.notFound("Financial period not found");
-  const result = await prisma.financialPeriods.update({
-    where: { id: periodId },
-    data: {
-      isLocked: locked,
-      lockedBy: locked ? userId : null,
-      lockedAt: locked ? new Date() : null,
-    },
-  });
-  await audit(companyId, userId, "update", periodId, {
-    event: locked ? "fiscal_period_locked" : "fiscal_period_unlocked",
-  });
-  return result;
 }

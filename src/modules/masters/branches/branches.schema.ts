@@ -2,6 +2,9 @@ import { z } from "zod";
 
 export const createBranchSchema = z.object({
   name: z.string().trim().min(1).max(150),
+  shortName: z.string().trim().max(100).optional(),
+  panNo: z.string().trim().max(10).optional(),
+  parentId: z.string().trim().min(1).nullable().optional(),
   gstin: z.string().trim().max(30).optional(),
   addressLine1: z.string().trim().max(200).optional(),
   addressLine2: z.string().trim().max(200).optional(),

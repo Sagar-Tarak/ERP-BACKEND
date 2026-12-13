@@ -11,6 +11,8 @@ export const accountNatureSchema = z.enum([
 export const createAccountGroupSchema = z.object({
   name: z.string().trim().min(1).max(120),
   nature: accountNatureSchema,
+  standardBalanceType: z.enum(["debit", "credit"]).nullable().optional(),
+  scheduleNumber: z.string().trim().max(50).optional(),
   parentId: z.string().min(1).nullable().optional(),
   description: z.string().trim().max(300).optional(),
   isActive: z.boolean().optional().default(true),

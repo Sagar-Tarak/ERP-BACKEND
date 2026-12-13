@@ -43,6 +43,8 @@ async function assertItemReferences(
   data: Partial<CreateItemInput>,
 ) {
   await Promise.all([
+    assertBelongsToCompany("hsnCodes", data.hsnCodeId, companyId, "HSN code"),
+    assertBelongsToCompany("sacCodes", data.sacCodeId, companyId, "SAC code"),
     assertBelongsToCompany(
       "itemCategories",
       data.categoryId,
@@ -97,6 +99,21 @@ export async function createItem(
           : undefined,
       leadTimeDays: data.leadTimeDays,
       hsnCode: data.hsnCode,
+      hsnCodeId: data.hsnCodeId,
+      sacCodeId: data.sacCodeId,
+      isSerialNumberRequired: data.isSerialNumberRequired,
+      qtyPerPackage:
+        data.qtyPerPackage == null
+          ? data.qtyPerPackage
+          : new Prisma.Decimal(data.qtyPerPackage),
+      maxOrderQuantity:
+        data.maxOrderQuantity == null
+          ? data.maxOrderQuantity
+          : new Prisma.Decimal(data.maxOrderQuantity),
+      reorderLevel:
+        data.reorderLevel == null
+          ? data.reorderLevel
+          : new Prisma.Decimal(data.reorderLevel),
       barcode: data.barcode,
       customFields: data.customFields as Prisma.InputJsonValue | undefined,
       isActive: data.isActive,
@@ -119,6 +136,18 @@ export async function updateItem(
     where: { id },
     data: {
       ...data,
+      qtyPerPackage:
+        data.qtyPerPackage == null
+          ? data.qtyPerPackage
+          : new Prisma.Decimal(data.qtyPerPackage),
+      maxOrderQuantity:
+        data.maxOrderQuantity == null
+          ? data.maxOrderQuantity
+          : new Prisma.Decimal(data.maxOrderQuantity),
+      reorderLevel:
+        data.reorderLevel == null
+          ? data.reorderLevel
+          : new Prisma.Decimal(data.reorderLevel),
       standardPrice:
         data.standardPrice !== undefined
           ? String(data.standardPrice)

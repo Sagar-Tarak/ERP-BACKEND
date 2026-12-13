@@ -24,6 +24,7 @@ async function assertSupplierRefs(
   data: Partial<CreateSupplierInput>,
 ) {
   await Promise.all([
+    assertBelongsToCompany("states", data.stateId, companyId, "State"),
     assertBelongsToCompany(
       "paymentTerms",
       data.paymentTermsId,

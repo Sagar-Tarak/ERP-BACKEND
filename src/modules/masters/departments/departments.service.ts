@@ -1,4 +1,7 @@
 import { prisma } from "../../../db/prisma";
+import type { Prisma } from "../../../generated/prisma/client";
+import { runInTransaction } from "../../../db/after-commit";
+import { assertHierarchyParent } from "../../../shared/db/hierarchy-guard";
 import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import { serializeRow } from "../../../shared/db/serialize";
@@ -50,7 +53,18 @@ export async function createDepartment(
   companyId: string,
   data: CreateDepartmentInput,
   executor: DbExecutor = prisma,
-) {
+): Promise<Prisma.departmentsGetPayload<object>> {
+  if (data.parentId && executor === prisma)
+    return runInTransaction(async (tx) => {
+      await assertHierarchyParent(
+        tx,
+        "departments",
+        companyId,
+        undefined,
+        data.parentId,
+      );
+      return createDepartment(companyId, data, tx);
+    });
   await assertUserInCompany(
     data.headUserId,
     companyId,
@@ -78,7 +92,18 @@ export async function updateDepartment(
   id: string,
   data: UpdateDepartmentInput,
   executor: DbExecutor = prisma,
-) {
+): Promise<Prisma.departmentsGetPayload<object>> {
+  if (data.parentId && executor === prisma)
+    return runInTransaction(async (tx) => {
+      await assertHierarchyParent(
+        tx,
+        "departments",
+        companyId,
+        id,
+        data.parentId,
+      );
+      return updateDepartment(companyId, id, data, tx);
+    });
   await assertUserInCompany(
     data.headUserId,
     companyId,

@@ -6,9 +6,12 @@ export type TenantModel =
   | "accountGroups"
   | "bankAccounts"
   | "branches"
+  | "brands"
   | "budgets"
   | "costCenters"
+  | "currencies"
   | "departments"
+  | "exchangeRates"
   | "financialYears"
   | "hsnCodes"
   | "itemCategories"
@@ -18,8 +21,13 @@ export type TenantModel =
   | "reasons"
   | "sacCodes"
   | "states"
+  | "storageLocations"
   | "suppliers"
   | "taxGroups"
+  | "taxSections"
+  | "tdsPayeeCategories"
+  | "tdsNatures"
+  | "tdsPayeeRates"
   | "taxRates"
   | "termsAndConditions"
   | "unitsOfMeasure"
@@ -29,8 +37,11 @@ const SOFT_DELETE_MODELS = new Set<TenantModel>([
   "accountGroups",
   "bankAccounts",
   "branches",
+  "brands",
   "costCenters",
+  "currencies",
   "departments",
+  "exchangeRates",
   "hsnCodes",
   "itemCategories",
   "items",
@@ -38,8 +49,13 @@ const SOFT_DELETE_MODELS = new Set<TenantModel>([
   "reasons",
   "sacCodes",
   "states",
+  "storageLocations",
   "suppliers",
   "taxGroups",
+  "taxSections",
+  "tdsPayeeCategories",
+  "tdsNatures",
+  "tdsPayeeRates",
   "taxRates",
   "termsAndConditions",
   "paymentTerms",
