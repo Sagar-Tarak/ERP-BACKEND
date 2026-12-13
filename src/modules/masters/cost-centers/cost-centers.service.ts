@@ -14,12 +14,11 @@ import type {
   UpdateCostCenterInput,
 } from "./cost-centers.schema";
 
-export async function listCostCenters(
+export function listCostCenters(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(costCentersQueryConfig, companyId, query);
-  return rows;
+  return executeQuery(costCentersQueryConfig, companyId, query);
 }
 
 export async function lookupCostCenters(

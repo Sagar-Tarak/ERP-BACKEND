@@ -156,7 +156,7 @@ router.put(
     }),
   ),
   requireSuperAdmin,
-  validateBody(schema.updateMemberSchema),
+  validateBody(schema.updateMemberSchema.omit({ role: true }).strict()),
   controller.updateUserAsSuperAdmin,
 );
 

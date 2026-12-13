@@ -7,6 +7,8 @@ import { auth } from "../../lib/auth";
 import { prisma } from "../../db/prisma";
 import { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../../shared/http/errors";
+import { PERMISSION_BY_KEY } from "../../core/access/access-catalog";
+import { resolveAuthority } from "../../core/access/resolve-authority";
 import { recordAuditLog } from "../platform/platform.service";
 import { afterCommit, runInTransaction } from "../../db/after-commit";
 import type {
@@ -59,12 +61,37 @@ export async function updateMember(
       if (data.role && data.role !== target.role) {
         await assertDelegation(tx, companyId, actorId, data.role);
       }
-      if (data.isPrimary !== undefined || data.directDenials !== undefined) {
+      if (data.isPrimary !== undefined) {
         if (
           !(await tx.platformAdmins.findUnique({ where: { userId: actorId } }))
             ?.isSuperAdmin
         )
           throw AppError.forbidden();
+      }
+      if (data.directDenials) {
+        const company = await tx.companies.findUniqueOrThrow({
+          where: { id: companyId },
+          select: { enabledModules: true, workflowConfig: true },
+        });
+        const access = resolveAuthority({
+          isSuperAdmin: false,
+          enabledModules: company.enabledModules,
+          granularEntitlements: company.workflowConfig != null,
+        });
+        for (const key of new Set([
+          ...target.directDenials,
+          ...data.directDenials,
+        ])) {
+          const definition = PERMISSION_BY_KEY.get(key);
+          if (
+            (!definition || !access.canModule(definition.entitlement)) &&
+            target.directDenials.includes(key) !==
+              data.directDenials.includes(key)
+          )
+            throw AppError.forbidden(
+              "Cannot change permissions for a disabled module",
+            );
+        }
       }
       if (data.isPrimary)
         await tx.companyUsers.updateMany({

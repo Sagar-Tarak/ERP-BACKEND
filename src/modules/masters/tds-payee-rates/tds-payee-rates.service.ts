@@ -1,4 +1,5 @@
 import { runInTransaction } from "../../../db/after-commit";
+import type { Prisma } from "../../../generated/prisma/client";
 import { listTenantLookup } from "../../../shared/db/lookup";
 import { executeQuery } from "../../../shared/db/query-engine";
 import {
@@ -14,6 +15,53 @@ import type {
   CreateTdsPayeeRateInput,
   UpdateTdsPayeeRateInput,
 } from "./tds-payee-rates.schema";
+
+async function assertRateReferences(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  natureId: string,
+  categoryId: string,
+) {
+  await assertBelongsToCompany(
+    "tdsNatures",
+    natureId,
+    companyId,
+    "TDS nature",
+    tx,
+  );
+  await assertBelongsToCompany(
+    "tdsPayeeCategories",
+    categoryId,
+    companyId,
+    "TDS payee category",
+    tx,
+  );
+}
+
+async function assertNoRateOverlap(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  rate: {
+    natureId: string;
+    categoryId: string;
+    from: Date;
+    to: Date | null | undefined;
+    id?: string;
+  },
+) {
+  const overlap = await tx.tdsPayeeRates.findFirst({
+    where: {
+      companyId,
+      ...(rate.id !== undefined ? { id: { not: rate.id } } : {}),
+      tdsNatureId: rate.natureId,
+      tdsPayeeCategoryId: rate.categoryId,
+      deletedAt: null,
+      ...(rate.to ? { effectiveFrom: { lte: rate.to } } : {}),
+      OR: [{ effectiveTo: null }, { effectiveTo: { gte: rate.from } }],
+    },
+  });
+  if (overlap) throw AppError.conflict("TDS rate effective dates overlap");
+}
 export const listTdsPayeeRates = (
   companyId: string,
   query: Record<string, unknown>,
@@ -56,36 +104,18 @@ export async function createTdsPayeeRate(
 ) {
   const row = await runInTransaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM companies WHERE id = ${companyId} FOR UPDATE`;
-    await assertBelongsToCompany(
-      "tdsNatures",
+    await assertRateReferences(
+      tx,
+      companyId,
       data.tdsNatureId,
-      companyId,
-      "TDS nature",
-      tx,
-    );
-    await assertBelongsToCompany(
-      "tdsPayeeCategories",
       data.tdsPayeeCategoryId,
-      companyId,
-      "TDS payee category",
-      tx,
     );
-    const overlap = await tx.tdsPayeeRates.findFirst({
-      where: {
-        companyId,
-        tdsNatureId: data.tdsNatureId,
-        tdsPayeeCategoryId: data.tdsPayeeCategoryId,
-        deletedAt: null,
-        ...(data.effectiveTo
-          ? { effectiveFrom: { lte: data.effectiveTo } }
-          : {}),
-        OR: [
-          { effectiveTo: null },
-          { effectiveTo: { gte: data.effectiveFrom } },
-        ],
-      },
+    await assertNoRateOverlap(tx, companyId, {
+      natureId: data.tdsNatureId,
+      categoryId: data.tdsPayeeCategoryId,
+      from: data.effectiveFrom,
+      to: data.effectiveTo,
     });
-    if (overlap) throw AppError.conflict("TDS rate effective dates overlap");
     return tx.tdsPayeeRates.create({
       data: {
         id: crypto.randomUUID(),
@@ -119,32 +149,14 @@ export async function updateTdsPayeeRate(
     const category = data.tdsPayeeCategoryId ?? existing.tdsPayeeCategoryId;
     if (to && to < from)
       throw AppError.badRequest("End date must not precede start date");
-    await assertBelongsToCompany(
-      "tdsNatures",
-      nature,
-      companyId,
-      "TDS nature",
-      tx,
-    );
-    await assertBelongsToCompany(
-      "tdsPayeeCategories",
-      category,
-      companyId,
-      "TDS payee category",
-      tx,
-    );
-    const overlap = await tx.tdsPayeeRates.findFirst({
-      where: {
-        companyId,
-        id: { not: id },
-        tdsNatureId: nature,
-        tdsPayeeCategoryId: category,
-        deletedAt: null,
-        ...(to ? { effectiveFrom: { lte: to } } : {}),
-        OR: [{ effectiveTo: null }, { effectiveTo: { gte: from } }],
-      },
+    await assertRateReferences(tx, companyId, nature, category);
+    await assertNoRateOverlap(tx, companyId, {
+      natureId: nature,
+      categoryId: category,
+      from,
+      to,
+      id,
     });
-    if (overlap) throw AppError.conflict("TDS rate effective dates overlap");
     return tx.tdsPayeeRates.update({
       where: { id, companyId, deletedAt: null },
       data: {

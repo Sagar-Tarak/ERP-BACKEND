@@ -39,6 +39,14 @@ const masterNames = {
 };
 export const NAVIGATION: NavigationNode[] = [
   {
+    key: "purchase-requests",
+    label: "Purchase Requests",
+    route: "/purchase-requests",
+    icon: "ClipboardList",
+    section: "Procurement",
+    permission: "pr:read",
+  },
+  {
     key: "masters",
     label: "Masters",
     icon: "Database",

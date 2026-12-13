@@ -1,55 +1,13 @@
-import { idParamSchema } from "../../../shared/validation/common.schemas";
-import { Router } from "express";
-import { auditMutations } from "../../../middleware/audit";
-import {
-  validateBody,
-  validateParams,
-  validateQuery,
-  listQuerySchema,
-} from "../../../shared/validation/validate";
-import { lookupQuerySchema } from "../../../shared/db/lookup";
-import * as schema from "./budgets.schema";
-import {
-  requireAnyPermission,
-  requireAuth,
-  requireCompany,
-  requirePermission,
-} from "../../../middleware/auth";
+import { createMasterRouter } from "../../../shared/http/master-router";
 import * as controller from "./budgets.controller";
+import { createBudgetSchema, updateBudgetSchema } from "./budgets.schema";
 
-const router = Router();
-router.use(requireAuth, requireCompany, auditMutations("budgets"));
-
-router.get(
-  "/lookup",
-  requireAnyPermission(["masters:lookup", "masters:read"]),
-  validateQuery(lookupQuerySchema),
-  controller.lookup,
-);
-router.get(
-  "/",
-  requirePermission("masters:read"),
-  validateQuery(listQuerySchema),
-  controller.list,
-);
-router.get(
-  "/:id",
-  requirePermission("masters:read"),
-  validateParams(idParamSchema),
-  controller.getById,
-);
-router.post(
-  "/",
-  requirePermission("masters:accounts:write"),
-  validateBody(schema.createBudgetSchema),
-  controller.create,
-);
-router.put(
-  "/:id",
-  validateParams(idParamSchema),
-  requirePermission("masters:accounts:write"),
-  validateBody(schema.updateBudgetSchema),
-  controller.update,
-);
-
-export default router;
+export default createMasterRouter({
+  auditTable: "budgets",
+  permissions: {
+    write: "masters:accounts:write",
+  },
+  createSchema: createBudgetSchema,
+  updateSchema: updateBudgetSchema,
+  controller,
+});

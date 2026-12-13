@@ -2,8 +2,17 @@ import type { AccessModule } from "./access.types";
 export const ACCESS_MODULES: { key: AccessModule; label: string }[] = [
   { key: "company", label: "Company" },
   { key: "masters", label: "Masters" },
-  { key: "procurement", label: "Procurement (API not yet available)" },
+  { key: "procurement", label: "Procurement" },
   { key: "finance", label: "Finance" },
+  { key: "procurement.pr", label: "Purchase requests" },
+  { key: "procurement.rfq", label: "RFQ and quotations" },
+  { key: "procurement.po", label: "Purchase orders" },
+  { key: "procurement.material_in", label: "Material in" },
+  { key: "procurement.qc", label: "Quality control" },
+  { key: "procurement.grn", label: "Goods receipts" },
+  { key: "procurement.inspection", label: "Inspection" },
+  { key: "finance.invoices", label: "Invoices" },
+  { key: "finance.payments", label: "Payments" },
 ];
 export const ACCESS_MODULE_KEYS = ACCESS_MODULES.map((m) => m.key);
 const domains: {
@@ -36,7 +45,7 @@ const domains: {
     module: "procurement" as const,
     entity,
     actions:
-      entity === "po"
+      entity === "po" || entity === "pr"
         ? ["read", "create", "update", "approve"]
         : ["read", "create", "update"],
   })),
@@ -45,11 +54,29 @@ const domains: {
     entity,
     actions: ["read", "create"],
   })),
+  ...["material_in", "qc", "inspection"].map((entity) => ({
+    module: "procurement" as const,
+    entity,
+    actions: ["read", "create", "update"],
+  })),
 ];
 export const PERMISSIONS = domains.flatMap((domain) =>
   domain.actions.map((action) => ({
     key: `${domain.entity}:${action}`,
     module: domain.module,
+    entitlement: ([
+      "pr",
+      "rfq",
+      "po",
+      "material_in",
+      "qc",
+      "grn",
+      "inspection",
+    ].includes(domain.entity)
+      ? `procurement.${domain.entity}`
+      : ["invoices", "payments"].includes(domain.entity)
+        ? `finance.${domain.entity}`
+        : domain.module) as AccessModule,
     entity: domain.entity,
     action,
     label: `${domain.entity.replaceAll(":", " / ")} — ${action}`,

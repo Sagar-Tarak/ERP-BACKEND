@@ -15,12 +15,11 @@ import type {
   UpdateCategoryInput,
 } from "./categories.schema";
 
-export async function listCategories(
+export function listCategories(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(categoriesQueryConfig, companyId, query);
-  return rows;
+  return executeQuery(categoriesQueryConfig, companyId, query);
 }
 
 export async function lookupCategories(

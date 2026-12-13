@@ -1,13 +1,13 @@
 import type { Request, Response } from "express";
-import { created, fail, ok } from "../../../shared/http/response";
+import { created, fail, ok, paginated } from "../../../shared/http/response";
 import * as service from "./uom.service";
 
 export async function list(_req: Request, res: Response) {
-  const data = await service.listUoms(
+  const { rows, meta } = await service.listUoms(
     res.locals.companyId,
     res.locals.validatedQuery,
   );
-  ok(res, data);
+  paginated(res, rows, meta);
 }
 
 export async function lookup(_req: Request, res: Response) {

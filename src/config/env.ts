@@ -37,6 +37,8 @@ const schema = z.object({
   DEV_ADMIN_NAME: z.string().default("Purchase Admin"),
   DEV_ADMIN_EMAIL: z.string().email().default("admin@purchase.local"),
   DEV_ADMIN_PASSWORD: z.string().min(12).default("PurchaseAdmin123"),
+  DEV_PLATFORM_EMAIL: z.string().email().optional(),
+  DEV_PLATFORM_PASSWORD: z.string().min(12).optional(),
 });
 
 export function parseEnv(input: Record<string, unknown>) {

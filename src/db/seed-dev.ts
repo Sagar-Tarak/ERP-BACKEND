@@ -34,12 +34,16 @@ const USERS = [
     password: "PurchaseMember123",
     role: "viewer" as const,
   },
-  {
-    name: "Platform Administrator",
-    email: "platform@purchase.local",
-    password: "PurchasePlatform123",
-    role: null,
-  },
+  ...(env.DEV_PLATFORM_EMAIL && env.DEV_PLATFORM_PASSWORD
+    ? [
+        {
+          name: "Platform Administrator",
+          email: env.DEV_PLATFORM_EMAIL,
+          password: env.DEV_PLATFORM_PASSWORD,
+          role: null,
+        },
+      ]
+    : []),
   {
     name: env.DEV_OWNER_NAME,
     email: env.DEV_OWNER_EMAIL,
@@ -69,7 +73,7 @@ async function ensureUser(input: (typeof USERS)[number]) {
   if (!result?.user?.id) throw new Error(`Failed to create ${input.email}`);
   const user = await prisma.users.findUnique({ where: { id: result.user.id } });
   if (!user) throw new Error(`User not found after creation: ${input.email}`);
-  console.log(`Created ${input.email} / ${input.password}`);
+  console.log(`Created ${input.email}`);
   return user;
 }
 

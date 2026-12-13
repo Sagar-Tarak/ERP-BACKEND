@@ -1,49 +1,12 @@
-import type { Request, Response } from "express";
-import { created, ok, paginated } from "../../../shared/http/response";
+import { createMasterController } from "../../../shared/http/master-controller";
 import * as service from "./reasons.service";
 
-export async function list(_req: Request, res: Response) {
-  const { rows, meta } = await service.listReasons(
-    res.locals.companyId,
-    res.locals.validatedQuery,
-  );
-  paginated(res, rows, meta);
-}
-
-export async function lookup(_req: Request, res: Response) {
-  const rows = await service.lookupReasons(
-    res.locals.companyId,
-    res.locals.validatedQuery,
-  );
-  ok(res, rows);
-}
-
-export async function getById(_req: Request, res: Response) {
-  const record = await service.getReasonById(
-    res.locals.companyId,
-    res.locals.validatedParams.id,
-  );
-  ok(res, record);
-}
-
-export async function create(req: Request, res: Response) {
-  const record = await service.createReason(res.locals.companyId, req.body);
-  created(res, record);
-}
-
-export async function update(req: Request, res: Response) {
-  const record = await service.updateReason(
-    res.locals.companyId,
-    res.locals.validatedParams.id,
-    req.body,
-  );
-  ok(res, record);
-}
-
-export async function remove(_req: Request, res: Response) {
-  const record = await service.deleteReason(
-    res.locals.companyId,
-    res.locals.validatedParams.id,
-  );
-  ok(res, record);
-}
+export const { list, lookup, getById, create, update, remove } =
+  createMasterController({
+    list: service.listReasons,
+    lookup: service.lookupReasons,
+    get: service.getReasonById,
+    create: service.createReason,
+    update: service.updateReason,
+    remove: service.deleteReason,
+  });

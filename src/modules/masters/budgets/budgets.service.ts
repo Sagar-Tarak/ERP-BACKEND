@@ -9,12 +9,8 @@ import {
 import { budgetsQueryConfig } from "./budgets.query.config";
 import type { CreateBudgetInput, UpdateBudgetInput } from "./budgets.schema";
 
-export async function listBudgets(
-  companyId: string,
-  query: Record<string, unknown>,
-) {
-  const { rows } = await executeQuery(budgetsQueryConfig, companyId, query);
-  return rows;
+export function listBudgets(companyId: string, query: Record<string, unknown>) {
+  return executeQuery(budgetsQueryConfig, companyId, query);
 }
 
 export async function lookupBudgets(

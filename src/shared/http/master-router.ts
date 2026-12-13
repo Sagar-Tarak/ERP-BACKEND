@@ -22,11 +22,11 @@ type MasterHandlers = {
   getById: RequestHandler;
   create: RequestHandler;
   update: RequestHandler;
-  remove: RequestHandler;
+  remove?: RequestHandler;
 };
 export function createMasterRouter(options: {
   auditTable: string;
-  permissions: { write: string; delete: string };
+  permissions: { write: string; delete?: string };
   createSchema: z.ZodTypeAny;
   updateSchema: z.ZodTypeAny;
   controller: MasterHandlers;
@@ -65,11 +65,13 @@ export function createMasterRouter(options: {
     validateBody(options.updateSchema),
     controller.update,
   );
-  router.delete(
-    "/:id",
-    requirePermission(options.permissions.delete),
-    validateParams(idParamSchema),
-    controller.remove,
-  );
+  if (options.permissions.delete && controller.remove) {
+    router.delete(
+      "/:id",
+      requirePermission(options.permissions.delete),
+      validateParams(idParamSchema),
+      controller.remove,
+    );
+  }
   return router;
 }

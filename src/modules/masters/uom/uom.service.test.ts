@@ -61,8 +61,8 @@ describe("UOM CRUD", () => {
       abbreviation: "KG",
       isActive: true,
     });
-    expect(await listUoms("company-2", {}, executor)).toEqual([]);
-    expect(await listUoms("company-1", {}, executor)).toHaveLength(1);
+    expect((await listUoms("company-2", {}, executor)).rows).toEqual([]);
+    expect((await listUoms("company-1", {}, executor)).rows).toHaveLength(1);
     expect(
       (await updateUom("company-1", created.id, { name: "Kilo" }, executor))
         .name,

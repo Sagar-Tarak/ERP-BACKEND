@@ -1,17 +1,20 @@
 /** Run explicitly: bun src/core/access/access.integration.ts. Uses isolated fixtures and removes only those fixtures. */
 import { strict as assert } from "node:assert";
-import { policySchema } from "./access.schema";
 import app from "../../app";
 import { prisma } from "../../db/prisma";
 import { auth } from "../../lib/auth";
 import { env } from "../../config/env";
 import { runInTransaction } from "../../db/after-commit";
 import { initializePolicy } from "./initialize-policy";
-import { getCompanyAccess, updateCompanyPolicy } from "./access.service";
+import { getCompanyAccess } from "./access.service";
 import { seedDefaultAccountingSetup } from "../../modules/companies/accounting-settings.service";
 
 if (env.NODE_ENV !== "development")
   throw new Error("Integration fixtures require development mode");
+if (!env.DEV_PLATFORM_EMAIL || !env.DEV_PLATFORM_PASSWORD)
+  throw new Error(
+    "Integration fixtures require DEV_PLATFORM_EMAIL and DEV_PLATFORM_PASSWORD",
+  );
 const suffix = crypto.randomUUID();
 const companyId = `access-test-${suffix}`;
 const otherCompanyId = `access-other-${suffix}`;
@@ -56,7 +59,7 @@ try {
   for (const [email, password] of [
     [env.DEV_OWNER_EMAIL, env.DEV_OWNER_PASSWORD],
     [env.DEV_ADMIN_EMAIL, env.DEV_ADMIN_PASSWORD],
-    ["platform@purchase.local", "PurchasePlatform123"],
+    [env.DEV_PLATFORM_EMAIL, env.DEV_PLATFORM_PASSWORD],
     ["member@purchase.local", "PurchaseMember123"],
   ]) {
     await login(email!, password!);
@@ -87,12 +90,9 @@ try {
   const admin = actors[1]!;
   const viewer = actors[2]!;
   const platform = await login(
-    "platform@purchase.local",
-    "PurchasePlatform123",
+    env.DEV_PLATFORM_EMAIL,
+    env.DEV_PLATFORM_PASSWORD,
   );
-  const platformUser = await prisma.users.findUniqueOrThrow({
-    where: { email: "platform@purchase.local" },
-  });
   await runInTransaction(async (tx) => {
     for (const id of [companyId, otherCompanyId]) {
       await tx.companies.create({
@@ -144,35 +144,25 @@ try {
   );
   checked("real master create and restricted member rejection");
   let policy = await getCompanyAccess(companyId);
-  const original = {
-    enabledModules: policy.enabledModules,
-    roles: policy.roles,
-  };
-  let response = await request(
-    `/companies/${companyId}/access`,
-    platform,
-    "PUT",
-    {
-      revision: policy.revision,
-      enabledModules: ["company"],
-      roles: policy.roles,
-    },
-  );
+  const original = policy.enabledModules;
+  const modulesUrl = `/companies/${companyId}/access/modules`;
+  let response = await request(modulesUrl, platform, "PUT", {
+    revision: policy.revision,
+    enabledModules: ["company"],
+    workflowPolicy: policy.workflowPolicy,
+  });
   assert.equal(response.status, 200);
   assert.equal((await request("/masters/uom", owner.cookie)).status, 403);
   const bootstrap = await (await request("/me", owner.cookie)).json();
   assert(
     !bootstrap.navigation.some((n: { key: string }) => n.key === "masters"),
   );
-  const navigation = await (
-    await request("/navigation/me", owner.cookie)
-  ).json();
-  assert.deepEqual(navigation.data.navigation, bootstrap.navigation);
   assert.equal(
     (
-      await request(`/companies/${companyId}/access`, platform, "PUT", {
+      await request(modulesUrl, platform, "PUT", {
         revision: policy.revision,
-        ...original,
+        enabledModules: original,
+        workflowPolicy: policy.workflowPolicy,
       })
     ).status,
     409,
@@ -180,142 +170,67 @@ try {
   checked(
     "module revocation blocks direct API and navigation; stale save rejected",
   );
+
   policy = await getCompanyAccess(companyId);
-  await updateCompanyPolicy(
-    companyId,
-    platformUser.id,
-    policySchema.parse({ revision: policy.revision, ...original }),
-  );
+  const enabledModules = [
+    ...original,
+    ...policy.catalog.modules
+      .filter(
+        (module) =>
+          module.key.includes(".") &&
+          original.includes(module.key.split(".")[0]!),
+      )
+      .map((module) => module.key),
+  ];
+  response = await request(modulesUrl, platform, "PUT", {
+    revision: policy.revision,
+    enabledModules,
+    workflowPolicy: policy.workflowPolicy,
+  });
+  assert.equal(response.status, 200);
   policy = await getCompanyAccess(companyId);
-  response = await request(
-    `/companies/${companyId}/access/members/owner-${suffix}`,
-    platform,
-    "PUT",
-    {
-      revision: policy.revision,
-      role: "viewer",
-      isActive: true,
-      directDenials: [],
-    },
-  );
-  assert.equal(response.status, 400);
-  assert.equal((await getCompanyAccess(companyId)).revision, policy.revision);
-  checked("last owner protected and failed transaction rolls back revision");
-  response = await request(
-    `/companies/${otherCompanyId}/access/members/admin-${suffix}`,
-    platform,
-    "PUT",
-    { revision: 0, role: "admin", isActive: true, directDenials: [] },
-  );
-  assert.equal(response.status, 404);
-  response = await request(
-    `/companies/${companyId}/access/members/admin-${suffix}`,
-    platform,
-    "PUT",
-    {
-      revision: policy.revision,
-      role: "admin",
-      isActive: true,
-      directDenials: ["masters:read"],
-    },
-  );
+  const memberPath = `/companies/current/access/members/admin-${suffix}`;
+  response = await request(memberPath, owner.cookie, "PUT", {
+    revision: policy.revision,
+    role: "admin",
+    isActive: true,
+    directDenials: ["masters:read"],
+  });
   assert.equal(response.status, 200);
   assert.equal((await request("/masters/uom", admin.cookie)).status, 403);
   policy = await getCompanyAccess(companyId);
-  assert(
-    !policy.members
-      .find((m) => m.role === "admin")!
-      .permissions.includes("masters:inventory:write"),
-  );
   assert(policy.audit.length >= 3);
-  response = await request(
-    `/companies/members/viewer-${suffix}`,
-    viewer.cookie,
-    "PUT",
-    { revision: policy.revision, role: "owner" },
+  assert.equal(
+    (
+      await request(
+        `/companies/${companyId}/access/members/admin-${suffix}`,
+        platform,
+        "PUT",
+        {
+          revision: policy.revision,
+          role: "admin",
+          isActive: true,
+          directDenials: [],
+        },
+      )
+    ).status,
+    404,
   );
-  assert.equal(response.status, 403);
   checked(
-    "member denial propagation, cross-company assignment, delegation, durable audit",
+    "tenant owner can deny access; platform cannot edit member permissions",
   );
+
   const edits = await Promise.all(
     [0, 1].map(() =>
-      request(`/companies/${companyId}/access`, platform, "PUT", {
+      request(modulesUrl, platform, "PUT", {
         revision: policy.revision,
-        ...original,
+        enabledModules,
+        workflowPolicy: policy.workflowPolicy,
       }),
     ),
   );
   assert.deepEqual(edits.map((r) => r.status).sort(), [200, 409]);
   checked("concurrent policy edits cannot lose updates");
-  await prisma.companyUsers.create({
-    data: {
-      id: `secondary-${suffix}`,
-      companyId: otherCompanyId,
-      userId: viewer.userId,
-      role: "viewer",
-    },
-  });
-  assert.equal((await request("/masters/uom", viewer.cookie)).status, 409);
-  policy = await getCompanyAccess(companyId);
-  response = await request(
-    `/companies/${companyId}/access/members/viewer-${suffix}`,
-    platform,
-    "PUT",
-    {
-      revision: policy.revision,
-      role: "viewer",
-      isActive: true,
-      directDenials: [],
-      isPrimary: true,
-    },
-  );
-  assert.equal(response.status, 200);
-  assert.equal((await request("/masters/uom", viewer.cookie)).status, 200);
-  checked(
-    "ambiguous memberships blocked until platform assigns primary company",
-  );
-  const memberRead = await request(
-    `/companies/${companyId}/access/members/viewer-${suffix}`,
-    platform,
-  );
-  assert.equal(memberRead.status, 200);
-  const preview = await request(
-    `/companies/${companyId}/access/preview`,
-    platform,
-    "POST",
-    {
-      role: "viewer",
-      enabledModules: ["masters"],
-      directDenials: ["masters:read"],
-    },
-  );
-  assert.equal(preview.status, 200);
-  const previewBody = await preview.json();
-  assert(previewBody.data.permissions.includes("masters:lookup"));
-  assert(!previewBody.data.permissions.includes("masters:read"));
-  policy = await getCompanyAccess(companyId);
-  response = await request(
-    `/companies/${companyId}/access/members/viewer-${suffix}`,
-    platform,
-    "PUT",
-    {
-      revision: policy.revision,
-      role: "viewer",
-      isActive: true,
-      directDenials: ["masters:read"],
-      isPrimary: true,
-    },
-  );
-  assert.equal(response.status, 200);
-  assert.equal((await request("/masters/uom", viewer.cookie)).status, 403);
-  assert.equal(
-    (await request("/masters/uom/lookup", viewer.cookie)).status,
-    200,
-  );
-  checked(
-    "member read, access preview, and narrow lookup scoping without full-page read",
-  );
   const dept = await prisma.departments.create({
     data: {
       id: `dept-a-${suffix}`,

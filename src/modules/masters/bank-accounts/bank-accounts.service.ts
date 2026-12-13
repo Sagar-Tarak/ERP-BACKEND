@@ -16,16 +16,11 @@ import type {
   UpdateBankAccountInput,
 } from "./bank-accounts.schema";
 
-export async function listBankAccounts(
+export function listBankAccounts(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(
-    bankAccountsQueryConfig,
-    companyId,
-    query,
-  );
-  return rows;
+  return executeQuery(bankAccountsQueryConfig, companyId, query);
 }
 
 export async function lookupBankAccounts(

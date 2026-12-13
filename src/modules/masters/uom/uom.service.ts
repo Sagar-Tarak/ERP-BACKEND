@@ -16,15 +16,14 @@ import type {
   UpdateUomInput,
 } from "./uom.schema";
 
-export async function listUoms(
+export function listUoms(
   companyId: string,
   query: Record<string, unknown>,
   executor: DbExecutor = prisma,
 ) {
-  const { rows } = await executeQuery(uomQueryConfig, companyId, query, {
+  return executeQuery(uomQueryConfig, companyId, query, {
     executor,
   });
-  return rows;
 }
 
 export async function lookupUoms(

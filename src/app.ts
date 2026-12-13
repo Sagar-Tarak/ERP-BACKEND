@@ -13,6 +13,7 @@ import { errorHandler } from "./shared/http/errors";
 import { fail } from "./shared/http/response";
 import { requestContextMiddleware } from "./shared/context/request-context";
 import apiRouter from "./routes/api.routes";
+import { workflowPolicySchema } from "./core/access/workflow-policy";
 
 const app = express();
 app.disable("etag");
@@ -72,6 +73,9 @@ app.get("/api/me", requireAuth, async (_req, res) => {
       permissions: authority.permissions,
       companyId: member?.companyId ?? null,
       authorityRevision: member?.companies.authorityRevision ?? 0,
+      workflowPolicy: workflowPolicySchema.parse(
+        member?.companies.workflowConfig ?? {},
+      ),
       contextError: authority.isSuperAdmin ? null : contextError,
       companies: memberships.map((m) => ({
         id: m.companyId,

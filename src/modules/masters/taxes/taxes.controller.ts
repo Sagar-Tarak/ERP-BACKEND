@@ -1,13 +1,13 @@
 import type { Request, Response } from "express";
-import { created, ok } from "../../../shared/http/response";
+import { created, ok, paginated } from "../../../shared/http/response";
 import * as service from "./taxes.service";
 
 export async function listRates(_req: Request, res: Response) {
-  const data = await service.listTaxRates(
+  const { rows, meta } = await service.listTaxRates(
     res.locals.companyId,
     res.locals.validatedQuery,
   );
-  ok(res, data);
+  paginated(res, rows, meta);
 }
 
 export async function lookupRates(_req: Request, res: Response) {

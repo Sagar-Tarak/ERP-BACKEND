@@ -15,16 +15,11 @@ import type {
   UpdatePaymentTermInput,
 } from "./payment-terms.schema";
 
-export async function listPaymentTerms(
+export function listPaymentTerms(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(
-    paymentTermsQueryConfig,
-    companyId,
-    query,
-  );
-  return rows;
+  return executeQuery(paymentTermsQueryConfig, companyId, query);
 }
 
 export async function lookupPaymentTerms(

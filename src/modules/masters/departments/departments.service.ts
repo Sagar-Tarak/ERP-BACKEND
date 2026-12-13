@@ -21,12 +21,11 @@ import type {
   UpdateDepartmentInput,
 } from "./departments.schema";
 
-export async function listDepartments(
+export function listDepartments(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(departmentsQueryConfig, companyId, query);
-  return rows;
+  return executeQuery(departmentsQueryConfig, companyId, query);
 }
 
 export async function lookupDepartments(

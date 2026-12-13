@@ -18,6 +18,7 @@ export async function loadAuthority(userId: string) {
         isSuperAdmin: platform?.isSuperAdmin === true,
         role: member?.role,
         enabledModules: member?.companies.enabledModules,
+        granularEntitlements: member?.companies.workflowConfig != null,
         roleGrants: member?.companies.accessRoles.find(
           (r) => r.role === member.role,
         )?.permissions,

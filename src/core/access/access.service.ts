@@ -7,11 +7,18 @@ import { resolveAuthority } from "./resolve-authority";
 import { buildUserNavigation } from "../../config/navigation";
 import type { PolicyInput, PreviewAccessInput } from "./access.schema";
 import type { CompanyRole } from "../../config/permissions";
+import {
+  workflowPolicySchema,
+  WORKFLOW_PRESETS,
+  type WorkflowPolicy,
+} from "./workflow-policy";
+import { assertGrantWithinAuthority } from "./role-grants";
 
 function mapMemberAccess(
   company: {
     isActive: boolean;
     enabledModules: string[];
+    workflowConfig: unknown;
     accessRoles: { role: CompanyRole; permissions: string[] }[];
   },
   member: {
@@ -32,6 +39,7 @@ function mapMemberAccess(
     roleGrants: inherited,
     directDenials: member.directDenials,
     enabledModules: company.enabledModules,
+    granularEntitlements: company.workflowConfig != null,
     active: company.isActive && member.isActive,
   });
   return {
@@ -78,6 +86,11 @@ export async function getCompanyAccess(companyId: string) {
       return {
         revision: company.authorityRevision,
         enabledModules: company.enabledModules,
+        workflowPolicy: workflowPolicySchema.parse(
+          company.workflowConfig ?? {},
+        ),
+        granularEntitlements: company.workflowConfig != null,
+        workflowPresets: WORKFLOW_PRESETS,
         roles: company.accessRoles,
         catalog: { modules: ACCESS_MODULES, permissions: PERMISSIONS },
         members,
@@ -171,6 +184,7 @@ export async function previewCompanyAccess(
     roleGrants,
     directDenials: input.directDenials ?? [],
     enabledModules,
+    granularEntitlements: company.workflowConfig != null,
     active: company.isActive && (input.isActive ?? true),
   });
   return {
@@ -218,6 +232,118 @@ export async function updateCompanyPolicy(
   });
   return getCompanyAccess(companyId);
 }
+
+export async function updateCompanyModules(
+  companyId: string,
+  userId: string,
+  input: {
+    revision: number;
+    enabledModules: string[];
+    workflowPolicy: WorkflowPolicy;
+  },
+) {
+  await runInTransaction(async (tx) => {
+    const company = await tx.companies.findUnique({ where: { id: companyId } });
+    if (!company) throw AppError.notFound("Company not found");
+    await claimRevision(tx, companyId, input.revision);
+    await tx.companies.update({
+      where: { id: companyId },
+      data: {
+        enabledModules: input.enabledModules,
+        workflowConfig: input.workflowPolicy,
+      },
+    });
+    await auditAccess(
+      tx,
+      companyId,
+      userId,
+      {
+        enabledModules: company.enabledModules,
+        workflowPolicy: company.workflowConfig ?? {},
+      },
+      {
+        enabledModules: input.enabledModules,
+        workflowPolicy: input.workflowPolicy,
+      },
+    );
+  });
+  return getCompanyAccess(companyId);
+}
+
+export async function updateCompanyRoles(
+  companyId: string,
+  userId: string,
+  input: {
+    revision: number;
+    roles: { role: CompanyRole; permissions: string[] }[];
+  },
+) {
+  await runInTransaction(async (tx) => {
+    const company = await tx.companies.findUnique({
+      where: { id: companyId },
+      include: { accessRoles: true },
+    });
+    if (!company) throw AppError.notFound("Company not found");
+    const actor = await tx.companyUsers.findUnique({
+      where: { companyId_userId: { companyId, userId } },
+    });
+    if (!actor || !actor.isActive || !company.isActive)
+      throw AppError.forbidden();
+    const actorAuthority = resolveAuthority({
+      isSuperAdmin: false,
+      enabledModules: company.enabledModules,
+      granularEntitlements: company.workflowConfig != null,
+      roleGrants: company.accessRoles.find((role) => role.role === actor.role)
+        ?.permissions,
+      directDenials: actor.directDenials,
+    });
+    if (!actorAuthority.can("members:manage")) throw AppError.forbidden();
+    const moduleAuthority = resolveAuthority({
+      isSuperAdmin: false,
+      enabledModules: company.enabledModules,
+      granularEntitlements: company.workflowConfig != null,
+    });
+    for (const role of input.roles) {
+      const existing =
+        company.accessRoles.find((item) => item.role === role.role)
+          ?.permissions ?? [];
+      assertGrantWithinAuthority(
+        existing,
+        role.permissions,
+        actorAuthority.can,
+      );
+      for (const permission of PERMISSIONS) {
+        if (
+          !moduleAuthority.canModule(permission.entitlement) &&
+          existing.includes(permission.key) !==
+            role.permissions.includes(permission.key)
+        )
+          throw AppError.forbidden(
+            "Cannot change permissions for a disabled module",
+          );
+      }
+    }
+    await claimRevision(tx, companyId, input.revision);
+    const before = await tx.companyAccessRoles.findMany({
+      where: { companyId },
+    });
+    for (const role of input.roles) {
+      await tx.companyAccessRoles.upsert({
+        where: { companyId_role: { companyId, role: role.role } },
+        create: { companyId, ...role },
+        update: { permissions: role.permissions },
+      });
+    }
+    await auditAccess(
+      tx,
+      companyId,
+      userId,
+      { roles: before },
+      { roles: input.roles },
+    );
+  });
+  return getCompanyAccess(companyId);
+}
 export async function assertDelegation(
   tx: Prisma.TransactionClient,
   companyId: string,
@@ -241,6 +367,7 @@ export async function assertDelegation(
       ?.permissions,
     directDenials: actor.directDenials,
     enabledModules: actor.companies.enabledModules,
+    granularEntitlements: actor.companies.workflowConfig != null,
   });
   const target = actor.companies.accessRoles.find((r) => r.role === role);
   const targetAccess = target
@@ -249,6 +376,7 @@ export async function assertDelegation(
         role,
         roleGrants: target.permissions,
         enabledModules: actor.companies.enabledModules,
+        granularEntitlements: actor.companies.workflowConfig != null,
       })
     : null;
   if (

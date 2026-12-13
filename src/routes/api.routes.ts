@@ -33,10 +33,12 @@ import tdsPayeeRatesRouter from "../modules/masters/tds-payee-rates/tds-payee-ra
 import accessRouter from "../core/access/access.routes";
 import metaRouter from "../core/meta/meta.routes";
 import fiscalRouter from "../modules/accounting/fiscal/fiscal.routes";
+import purchaseRequestsRouter from "../modules/purchase/purchase-requests/purchase-requests.routes";
 const apiRouter = Router();
 apiRouter.use("/companies", accessRouter);
 apiRouter.use("/meta", metaRouter);
 apiRouter.use("/accounting/fiscal-years", fiscalRouter);
+apiRouter.use("/procurement/purchase-requests", purchaseRequestsRouter);
 
 apiRouter.use("/companies", companiesRouter);
 apiRouter.use("/platform", platformRouter);

@@ -16,16 +16,11 @@ import type {
   UpdateAccountGroupInput,
 } from "./account-groups.schema";
 
-export async function listAccountGroups(
+export function listAccountGroups(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(
-    accountGroupsQueryConfig,
-    companyId,
-    query,
-  );
-  return rows;
+  return executeQuery(accountGroupsQueryConfig, companyId, query);
 }
 
 export async function lookupAccountGroups(

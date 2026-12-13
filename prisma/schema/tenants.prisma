@@ -37,6 +37,7 @@ model codeSequences {
 
 model companies {
   enabledModules    String[]             @default([]) @map("enabled_modules")
+  workflowConfig    Json?                @map("workflow_config")
   authorityRevision Int                  @default(0) @map("authority_revision")
   accessRoles       companyAccessRoles[]
 

@@ -21,13 +21,35 @@ describe("authority policy", () => {
     test(`disabled ${module} blocks every owned permission including direct grants`, () => {
       const access = resolveAuthority({
         isSuperAdmin: false,
-        enabledModules: ACCESS_MODULE_KEYS.filter((m) => m !== module),
+        enabledModules: ACCESS_MODULE_KEYS.filter(
+          (m) => m !== module && !m.startsWith(`${module}.`),
+        ),
+        granularEntitlements: true,
         roleGrants: all,
         directGrants: all,
       });
-      for (const p of PERMISSIONS.filter((p) => p.module === module))
+      for (const p of PERMISSIONS.filter(
+        (p) => p.entitlement === module || p.module === module,
+      ))
         expect(access.can(p.key)).toBe(false);
     });
+  test("legacy parent enables children, granular policy only enables selected children", () => {
+    const legacy = resolveAuthority({
+      isSuperAdmin: false,
+      enabledModules: ["procurement"],
+      roleGrants: all,
+    });
+    const granular = resolveAuthority({
+      isSuperAdmin: false,
+      enabledModules: ["procurement", "procurement.pr"],
+      granularEntitlements: true,
+      roleGrants: all,
+    });
+    expect(legacy.can("po:read")).toBe(true);
+    expect(granular.can("pr:read")).toBe(true);
+    expect(granular.can("po:read")).toBe(false);
+    expect(granular.canModule("unknown.child")).toBe(false);
+  });
   test("denied prerequisites remove dependent actions", () => {
     const access = resolveAuthority({
       isSuperAdmin: false,

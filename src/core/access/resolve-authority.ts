@@ -4,6 +4,17 @@ export function resolveAuthority(input: AuthorityInput): EffectiveAuthority {
   const enabledModules = ACCESS_MODULE_KEYS.filter((key) =>
     input.enabledModules?.includes(key),
   );
+  const moduleEnabled = (key: string) => {
+    if (enabledModules.includes(key as (typeof enabledModules)[number]))
+      return true;
+    if (!key.includes("."))
+      return enabledModules.some((item) => item.startsWith(`${key}.`));
+    const parent = key.split(".")[0];
+    return (
+      !input.granularEntitlements &&
+      enabledModules.includes(parent as (typeof enabledModules)[number])
+    );
+  };
   const denies = new Set(input.directDenials ?? []);
   const granted = new Set([
     ...(input.roleGrants ?? []),
@@ -15,7 +26,7 @@ export function resolveAuthority(input: AuthorityInput): EffectiveAuthority {
       const definition = PERMISSION_BY_KEY.get(key);
       if (
         definition &&
-        enabledModules.includes(definition.module) &&
+        moduleEnabled(definition.entitlement) &&
         !denies.has(key)
       )
         allowed.add(key);
@@ -40,6 +51,8 @@ export function resolveAuthority(input: AuthorityInput): EffectiveAuthority {
     enabledModules,
     permissions: [...allowed].sort(),
     can: (key) => allowed.has(key),
-    canModule: (key) => enabledModules.some((module) => module === key),
+    canModule: (key) =>
+      ACCESS_MODULE_KEYS.includes(key as (typeof enabledModules)[number]) &&
+      moduleEnabled(key),
   };
 }

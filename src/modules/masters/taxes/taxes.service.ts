@@ -17,12 +17,11 @@ import type {
   UpdateTaxRateInput,
 } from "./taxes.schema";
 
-export async function listTaxRates(
+export function listTaxRates(
   companyId: string,
   query: Record<string, unknown>,
 ) {
-  const { rows } = await executeQuery(taxesQueryConfig, companyId, query);
-  return rows;
+  return executeQuery(taxesQueryConfig, companyId, query);
 }
 
 export async function lookupTaxRates(
